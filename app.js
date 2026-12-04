@@ -9881,9 +9881,12 @@ function whatsappListingsPanelMarkup() {
     <div>
      <span class="admin-command-kicker"><i class="fa-solid fa-boxes-stacked"></i> Import review queue</span>
      <h3 class="mb-1">WhatsApp product listings</h3>
-     <p class="text-xs color-text3">Buyer price is always the seller’s stated amount plus <strong>₦5,000</strong>. Source prices are visible here only for review.</p>
+     <p class="text-xs color-text3">Buyer price is the seller’s stated amount plus BUYSELL’s commission: <strong>8%</strong> below ₦300,000, <strong>6%</strong> up to ₦1,000,000, <strong>4%</strong> above. Source prices are visible here only for review.</p>
     </div>
-    <button class="btn btn-outline btn-sm" onclick="loadAdminWhatsAppListings()"><i class="fa-solid fa-rotate"></i> Refresh</button>
+    <div class="flex gap-2 flex-wrap whatsapp-admin-listing-tools">
+     <button class="btn btn-primary btn-sm hidden" data-whatsapp-activate-all onclick="adminActivateAllWhatsAppListings()"><i class="fa-solid fa-check-double"></i> <span>Activate all pending</span></button>
+     <button class="btn btn-outline btn-sm" onclick="loadAdminWhatsAppListings()"><i class="fa-solid fa-rotate"></i> Refresh</button>
+    </div>
    </div>
    <div class="whatsapp-admin-listings" data-whatsapp-listings><div class="text-sm color-text3">Loading imported listings...</div></div>
   </section>
@@ -10154,7 +10157,7 @@ function renderAdminWhatsAppListings(listings) {
  ? '<div class="empty-state whatsapp-admin-empty"><i class="fa-solid fa-inbox"></i><p>No products have been imported from approved WhatsApp groups yet.</p></div>'
  : `<div class="whatsapp-admin-listing-table">${listings.map(listing => {
   const product = listing.product || {};
-  const state = listing.deleted_at ? 'Removed' : listing.sold_at || Number(product.stock_quantity) === 0 ? 'Sold' : product.status === 'active' ? 'Live' : product.status === 'paused' ? 'Paused' : 'Pending review';
+  const state = listing.deleted_at ? 'Removed' : listing.sold_at || Number(product.stock_quantity) === 0 ? 'Sold' : product.status === 'active' ? 'Live' : product.status === 'paused' ? 'Paused' : product.status === 'rejected' ? 'Rejected' : 'Pending review';
  const stateClass = state === 'Live' ? 'badge-green' : state === 'Pending review' ? 'badge-gold' : 'badge-gray';
   const cover = sanitizeUrl(product.image_url || '');
   const canActivate = !listing.deleted_at && !listing.sold_at && product.status !== 'active';
@@ -10189,6 +10192,7 @@ async function loadAdminWhatsAppListings() {
   ]);
   renderAdminWhatsAppGroups(groupResult.groups || []);
   renderAdminWhatsAppListings(listingResult.listings || []);
+  renderAdminWhatsAppActivateAll(listingResult.pending_count);
  } catch (error) {
   const message = escHtml(error.message || 'Could not load WhatsApp collector data.');
   document.querySelectorAll('[data-whatsapp-group-list], [data-whatsapp-listings]').forEach(node => { node.innerHTML = `<div class="text-sm color-danger">${message}</div>`; });
@@ -10230,6 +10234,44 @@ async function adminDeleteWhatsAppGroup(groupId) {
  } catch (error) {
   toast('Could not remove group', error.message || 'Please try again.', 'error');
  }
+}
+
+// "Activate all pending": shown while imports wait for review, with how many
+// (all of them, not only the 100 listed).
+let adminWhatsAppPendingCount = 0;
+function renderAdminWhatsAppActivateAll(pendingCount) {
+ adminWhatsAppPendingCount = Number(pendingCount) || 0;
+ document.querySelectorAll('[data-whatsapp-activate-all]').forEach(button => {
+  button.classList.toggle('hidden', adminWhatsAppPendingCount < 1);
+  button.disabled = false;
+  const label = button.querySelector('span');
+  if (label) label.textContent = `Activate all pending (${adminWhatsAppPendingCount.toLocaleString('en-NG')})`;
+ });
+}
+
+// Makes every import waiting for review live at once. Rejected, paused, sold
+// and removed listings stay as they are. Buyers get one notification for the
+// whole batch, not one per product.
+async function adminActivateAllWhatsAppListings() {
+ const count = adminWhatsAppPendingCount;
+ if (!count) return;
+ if (!confirm(`Make all ${count.toLocaleString('en-NG')} pending WhatsApp products live now?\n\nBuyers will see them straight away and get one notification for the batch. Rejected, paused and removed listings are not touched.`)) return;
+ const buttons = document.querySelectorAll('[data-whatsapp-activate-all]');
+ buttons.forEach(button => {
+  button.disabled = true;
+  const label = button.querySelector('span');
+  if (label) label.textContent = 'Activating…';
+ });
+ try {
+  const result = await adminWhatsAppRequest('activate_all');
+  const activated = Number(result?.activated) || 0;
+  renderAdminWhatsAppActivateAll(Math.max(0, count - activated));
+  toast(activated ? `${activated.toLocaleString('en-NG')} products are live` : 'Nothing to activate', activated ? 'Buyers were sent one notification for the batch.' : 'No pending listings were left to activate.', activated ? 'success' : 'info', 5000);
+ } catch (error) {
+  renderAdminWhatsAppActivateAll(count);
+  toast('Could not activate the listings', error.message || 'Please try again.', 'error', 7000);
+ }
+ loadAdminWhatsAppListings();
 }
 
 async function adminUpdateWhatsAppListing(productId, mode) {

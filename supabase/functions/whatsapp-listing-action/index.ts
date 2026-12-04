@@ -997,7 +997,31 @@ async function adminDashboardAction(admin: ReturnType<typeof createClient>, req:
       created_at: row.created_at,
       product: Array.isArray(row.products) ? row.products[0] || null : row.products || null,
     }));
-    return json({ listings });
+    // All imports waiting for review, not just the 100 shown: the number on
+    // the "Activate all pending" button.
+    const pendingIds = await pendingWhatsAppListingIds(admin).catch(() => null);
+    return json({ listings, pending_count: pendingIds ? pendingIds.length : null });
+  }
+
+  // Make every import waiting for review live at once. The database function
+  // switches off the per-product "New product live" notification for the
+  // batch (20261204010000_bulk_activate_whatsapp_listings.sql), and buyers
+  // get one notification instead.
+  if (command === "activate_all") {
+    const ids = await pendingWhatsAppListingIds(admin);
+    let activated = 0;
+    for (let start = 0; start < ids.length; start += 200) {
+      const { data, error } = await admin.rpc("buysell_activate_whatsapp_listings", { p_product_ids: ids.slice(start, start + 200) });
+      if (error) {
+        if (/buysell_activate_whatsapp_listings/.test(error.message || "")) {
+          throw new Error("Bulk activation is not set up yet: run the migration 20261204010000_bulk_activate_whatsapp_listings.sql.");
+        }
+        throw new Error(activated ? `Activated ${activated}, then stopped: ${error.message}` : "Could not activate the pending listings.");
+      }
+      activated += Number(data) || 0;
+    }
+    if (activated) await notifyBuyersOfBatch(ids);
+    return json({ activated, pending: ids.length });
   }
 
   if (command === "update_listing") {
@@ -1098,6 +1122,43 @@ function saleProductLine(item: any) {
     }
   });
   return lines.join("\n");
+}
+
+// WhatsApp imports waiting for review: not sold or removed, product pending.
+async function pendingWhatsAppListingIds(admin: ReturnType<typeof createClient>) {
+  const ids: string[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await admin
+      .from("whatsapp_listing_meta")
+      .select("product_id,products!inner(status)")
+      .is("sold_at", null)
+      .is("deleted_at", null)
+      .eq("products.status", "pending")
+      .order("created_at", { ascending: true })
+      .range(from, from + 999);
+    if (error) throw new Error("Could not list the pending WhatsApp listings.");
+    (data || []).forEach((row: any) => { if (row.product_id) ids.push(String(row.product_id)); });
+    if (!data || data.length < 1000) break;
+  }
+  return ids;
+}
+
+// One "N new products are live" push for a bulk activation (notify-new-product
+// builds it from the products themselves). A failed notification does not undo
+// the activation.
+async function notifyBuyersOfBatch(productIds: string[]) {
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  try {
+    const response = await fetch(`${supabaseUrl}/functions/v1/notify-new-product`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${serviceKey}`, apikey: serviceKey },
+      body: JSON.stringify({ type: "BULK", product_ids: productIds }),
+    });
+    if (!response.ok) console.warn("Batch notification failed:", response.status, (await response.text()).slice(0, 200));
+  } catch (error) {
+    console.warn("Batch notification failed:", error instanceof Error ? error.message : error);
+  }
 }
 
 async function orderWhatsAppSales(admin: ReturnType<typeof createClient>, req: Request, _body: Record<string, unknown>) {

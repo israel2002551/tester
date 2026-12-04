@@ -110,6 +110,36 @@ async function usersWithProductAlertsOff(admin: { from: (table: string) => any }
   return new Set<string>((data || []).map((row: { user_id: unknown }) => String(row.user_id)));
 }
 
+// "12 new products are live": for products made live together, named from
+// the first two of them; null when none of the IDs is a live product.
+async function notificationForBatch(admin: { from: (table: string) => any }, productIds: unknown) {
+  const ids = (Array.isArray(productIds) ? productIds : [])
+    .map((id) => String(id))
+    .filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
+    .slice(0, 2000);
+  if (!ids.length) return null;
+  let live = 0;
+  const sample: Array<{ name: string; image_url: string | null }> = [];
+  for (let start = 0; start < ids.length; start += 200) {
+    const { data, error } = await admin.from("products").select("id,name,image_url").in("id", ids.slice(start, start + 200)).eq("status", "active");
+    if (error) throw error;
+    live += (data || []).length;
+    for (const row of data || []) if (sample.length < 2) sample.push({ name: String(row.name || "New item"), image_url: row.image_url || null });
+  }
+  if (!live) return null;
+  const names = sample.map((item) => item.name).join(", ");
+  const image = sample.find((item) => item.image_url)?.image_url || undefined;
+  return {
+    source: "buysell-web-push",
+    title: live === 1 ? `New Product Live: ${sample[0].name}` : `${live} new products are live`,
+    body: live === 1 ? "Tap to see it on BUYSELL." : `${names}${live > sample.length ? " and more" : ""}. Tap to shop them.`,
+    icon: image || `${siteUrl}/favicon.ico`,
+    image,
+    url: `${siteUrl}/?view=shop`,
+    tag: "new-products-batch",
+  };
+}
+
 serve(async (req) => {
   const options = handleOptions(req);
   if (options) return options;
@@ -122,15 +152,27 @@ serve(async (req) => {
     const payload = await req.json();
     const { type, record, old_record } = payload;
 
-    if (record?.status !== "active") {
-      return json({ message: "Product is not active. Skipping notification." });
+    // A bulk activation (whatsapp-listing-action "activate_all") sends one
+    // notification for the batch instead of one per product. Only BUYSELL's
+    // server may ask, and the text comes from the products themselves.
+    let batchNotification: Record<string, unknown> | null = null;
+    if (type === "BULK") {
+      if (!serviceRoleKey || req.headers.get("authorization") !== `Bearer ${serviceRoleKey}`) {
+        return json({ error: "Not allowed." }, 403);
+      }
+      batchNotification = await notificationForBatch(admin, payload.product_ids);
+      if (!batchNotification) return json({ message: "No live products in this batch. Skipping notification." });
+    } else {
+      if (record?.status !== "active") {
+        return json({ message: "Product is not active. Skipping notification." });
+      }
+
+      if (type === "UPDATE" && old_record?.status === "active") {
+        return json({ message: "Product status was already active. Skipping notification." });
+      }
     }
 
-    if (type === "UPDATE" && old_record?.status === "active") {
-      return json({ message: "Product status was already active. Skipping notification." });
-    }
-
-    const { id, name, price, image_url, description } = record;
+    const { id, name, price, image_url, description } = record || {};
 
     const { data: profiles, error: profileError } = await admin
       .from("profiles")
@@ -157,7 +199,7 @@ serve(async (req) => {
       maximumFractionDigits: 0,
     }).format(price || 0);
 
-    const notificationPayload = {
+    const notificationPayload = batchNotification || {
       source: "buysell-web-push",
       title: `New Product Live: ${name || "New item"}`,
       body: `${formattedPrice}${description ? ` - ${String(description).slice(0, 90)}` : ""}`,
