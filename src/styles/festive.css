@@ -1,0 +1,239 @@
+/* Festive decorations (src/components/FestiveDecorations.jsx): a greeting
+   banner at the top of every page with decorations hanging from it, and a
+   falling effect behind the page header. Switched on from the admin
+   Branding tab, for every visitor. */
+
+#festive-banner-host { position: relative; z-index: 41; }
+body.auth-pending #festive-banner-host,
+body.auth-pending .festive-particles { display: none; }
+
+.festive-banner {
+  --festive-bg: linear-gradient(90deg, #7f1d1d, #b91c1c 45%, #14532d);
+  --festive-text: #fff;
+  --festive-accent: #fde68a;
+  --festive-wire: #14532d;
+  position: relative;
+  padding: 9px 16px 10px;
+  color: var(--festive-text);
+  text-align: center;
+  background:
+    linear-gradient(110deg, transparent 38%, rgba(255, 255, 255, .2) 50%, transparent 62%) 150% 0 / 250% 100% no-repeat,
+    var(--festive-bg);
+  animation: festive-shimmer 8s ease-in-out infinite;
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, .12);
+}
+.festive-banner__text {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 12px;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: .01em;
+}
+.festive-banner__cta {
+  color: var(--festive-accent);
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.festive-banner__cta:hover { text-decoration-thickness: 2px; }
+.festive-banner__cta i { font-size: 11px; margin-left: 2px; }
+
+@keyframes festive-shimmer {
+  0%, 20% { background-position: 150% 0, 0 0; }
+  80%, 100% { background-position: -150% 0, 0 0; }
+}
+
+/* Each season's banner. */
+.festive-banner--newyear { --festive-bg: linear-gradient(90deg, #0b1736, #1e3a8a 50%, #0b1736); --festive-accent: #fcd34d; --festive-wire: #fcd34d; }
+.festive-banner--valentine { --festive-bg: linear-gradient(90deg, #9d174d, #e11d48 50%, #db2777); --festive-accent: #fff1f2; --festive-wire: #be185d; }
+.festive-banner--easter { --festive-bg: linear-gradient(90deg, #fde68a, #fbcfe8 35%, #ddd6fe 65%, #bbf7d0); --festive-text: #3b0764; --festive-accent: #6d28d9; --festive-wire: #a16207; }
+.festive-banner--eid { --festive-bg: linear-gradient(90deg, #064e3b, #047857 50%, #064e3b); --festive-accent: #fcd34d; --festive-wire: #d4a017; }
+.festive-banner--independence { --festive-bg: linear-gradient(90deg, #006b40, #008751 50%, #006b40); --festive-accent: #fff; --festive-wire: #475569; }
+.festive-banner--blackfriday { --festive-bg: linear-gradient(90deg, #000, #1c1917 50%, #000); --festive-accent: #fbbf24; }
+
+/* The decorations hanging under the banner, on a sagging wire. */
+.festive-garland {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -14px;
+  height: 18px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.festive-garland::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 10px;
+  background: var(--festive-wire);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='10'%3E%3Cpath d='M0 1 Q28 12 56 1' fill='none' stroke='black' stroke-width='1.4'/%3E%3C/svg%3E") repeat-x 0 0 / 56px 10px;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='10'%3E%3Cpath d='M0 1 Q28 12 56 1' fill='none' stroke='black' stroke-width='1.4'/%3E%3C/svg%3E") repeat-x 0 0 / 56px 10px;
+}
+.festive-garland span {
+  position: absolute;
+  top: 5px;
+  transform: translateX(-50%);
+  transform-origin: 50% 0;
+}
+
+/* Christmas: twinkling string lights. */
+.festive-garland--lights span {
+  width: 7px;
+  height: 11px;
+  border-radius: 50% 50% 46% 46% / 60% 60% 40% 40%;
+  background: var(--bulb, #ef4444);
+  box-shadow: 0 0 6px 1px var(--bulb, #ef4444);
+  animation: festive-twinkle 1.9s ease-in-out infinite;
+}
+.festive-garland--lights span::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 1.5px;
+  width: 4px;
+  height: 3px;
+  border-radius: 1px;
+  background: #1f2937;
+}
+.festive-garland--lights span:nth-child(4n + 2) { --bulb: #facc15; }
+.festive-garland--lights span:nth-child(4n + 3) { --bulb: #22c55e; }
+.festive-garland--lights span:nth-child(4n) { --bulb: #3b82f6; }
+
+/* New Year: gold and blue stars. */
+.festive-garland--stars span {
+  width: 11px;
+  height: 11px;
+  background: #fbbf24;
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+  animation: festive-twinkle 2.4s ease-in-out infinite;
+}
+.festive-garland--stars span:nth-child(even) { background: #60a5fa; width: 8px; height: 8px; }
+
+/* Valentine's: hearts. */
+.festive-garland--hearts span {
+  width: 10px;
+  height: 9px;
+  background: #e11d48;
+  clip-path: path('M5 9 L1.2 5.2 A2.4 2.4 0 0 1 5 1.9 A2.4 2.4 0 0 1 8.8 5.2 Z');
+  animation: festive-swing 2.6s ease-in-out infinite;
+}
+.festive-garland--hearts span:nth-child(even) { background: #f472b6; }
+
+/* Easter: pastel eggs. */
+.festive-garland--eggs span {
+  width: 8px;
+  height: 11px;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  background: linear-gradient(transparent 38%, rgba(255, 255, 255, .8) 38% 54%, transparent 54%), var(--egg, #f9a8d4);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, .12);
+  animation: festive-swing 3s ease-in-out infinite;
+}
+.festive-garland--eggs span:nth-child(5n + 2) { --egg: #c4b5fd; }
+.festive-garland--eggs span:nth-child(5n + 3) { --egg: #fcd34d; }
+.festive-garland--eggs span:nth-child(5n + 4) { --egg: #86efac; }
+.festive-garland--eggs span:nth-child(5n) { --egg: #93c5fd; }
+
+/* Eid / Sallah: glowing lanterns and crescent moons. */
+.festive-garland--lanterns span {
+  width: 8px;
+  height: 12px;
+  border-radius: 3px 3px 4px 4px;
+  background: linear-gradient(#fcd34d, #d97706);
+  box-shadow: 0 0 8px rgba(251, 191, 36, .75);
+  animation: festive-swing 3.2s ease-in-out infinite;
+}
+.festive-garland--lanterns span::before {
+  content: '';
+  position: absolute;
+  top: -2px;
+  left: 2px;
+  width: 4px;
+  height: 2px;
+  border-radius: 1px;
+  background: #92400e;
+}
+.festive-garland--lanterns span:nth-child(3n) {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: inset -3px 2px 0 0 #fcd34d;
+  animation: none;
+}
+.festive-garland--lanterns span:nth-child(3n)::before { display: none; }
+
+/* Independence Day: green-white-green bunting. */
+.festive-garland--bunting { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .25)); }
+.festive-garland--bunting span {
+  top: 3px;
+  width: 14px;
+  height: 12px;
+  background: #008751;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.festive-garland--bunting span:nth-child(3n + 2) { background: #fff; }
+
+@keyframes festive-twinkle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .4; }
+}
+@keyframes festive-swing {
+  0%, 100% { transform: translateX(-50%) rotate(-7deg); }
+  50% { transform: translateX(-50%) rotate(7deg); }
+}
+
+/* The falling effect: over the page content, under the header and dialogs. */
+.festive-particles {
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+  pointer-events: none;
+}
+
+@media (max-width: 640px) {
+  .festive-banner { padding: 8px 12px 9px; }
+  .festive-banner__text { font-size: 12.5px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .festive-banner,
+  .festive-garland span { animation: none; }
+}
+
+@media print {
+  #festive-banner-host,
+  .festive-particles { display: none; }
+}
+
+/* Admin: the Festive decorations card in the Branding tab (app.js). */
+.festive-admin-card { max-width: 760px; margin-top: 16px; }
+.festive-admin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.festive-admin-option {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1.5px solid var(--border, #e5e7eb);
+  border-radius: 12px;
+  background: #fff;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color .15s, box-shadow .15s, transform .15s;
+}
+.festive-admin-option:hover { border-color: #16a34a; transform: translateY(-1px); }
+.festive-admin-option.active { border-color: #16a34a; box-shadow: 0 0 0 3px rgba(22, 163, 74, .16); }
+.festive-admin-option:disabled { opacity: .6; cursor: progress; }
+.festive-admin-option strong { font-size: 13.5px; }
+.festive-admin-option small { align-self: flex-start; padding: 1px 8px; border-radius: 999px; background: #dcfce7; color: #166534; font-size: 11px; font-weight: 700; }
+.festive-admin-swatch.festive-banner,
+.festive-admin-swatch { display: block; height: 26px; padding: 0; border-radius: 8px; animation: none; }
+.festive-admin-swatch--off { background: repeating-linear-gradient(45deg, #f3f4f6 0 6px, #e5e7eb 6px 12px); }
+.festive-admin-toggle { display: flex; align-items: center; gap: 8px; font-size: 13.5px; cursor: pointer; }

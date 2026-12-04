@@ -3,12 +3,18 @@ import { createRoot } from 'react-dom/client';
 import '../styles.css';
 import './styles/refresh.css';
 import './styles/experience.css';
+import './styles/festive.css';
 import App from './App.jsx';
+import FestiveDecorations from './components/FestiveDecorations.jsx';
 import PwaInstallPrompt from './components/PwaInstallPrompt.jsx';
 import { isProtectedMarketplaceRoute } from './lib/auth.js';
+import { FESTIVE_THEMES, festiveMessage } from './lib/festiveThemes.js';
 import { installProductMediaHandoff } from './lib/viewTransitions.js';
 
 installProductMediaHandoff();
+
+// The admin Branding tab (app.js) lists these seasons as buttons.
+window.BuysellFestive = { FESTIVE_THEMES, festiveMessage };
 
 // `index.html` starts hidden so a direct seller/dashboard/order route cannot
 // paint private UI while the persisted Supabase session is being restored.
@@ -24,6 +30,7 @@ if (!siteIcon.parentNode) document.head.appendChild(siteIcon);
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <App />
+    <FestiveDecorations />
     <PwaInstallPrompt />
   </React.StrictMode>,
 );

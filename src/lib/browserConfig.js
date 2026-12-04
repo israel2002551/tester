@@ -54,8 +54,14 @@ export function installRuntimeGlobals() {
   return config;
 }
 
+// One load per script, shared by every caller. Two callers asking for the same
+// script at once (sign-in and the festive theme both wait for config.js) used
+// to replace each other's onload handler, and the first never resolved.
+const classicScriptLoads = new Map();
+
 export function loadClassicScript(src) {
-  return new Promise((resolve, reject) => {
+  if (classicScriptLoads.has(src)) return classicScriptLoads.get(src);
+  const load = new Promise((resolve, reject) => {
     const existing = document.querySelector(`script[data-react-loader="${src}"]`);
     if (existing?.dataset.loaded === 'true') {
       resolve(existing);
@@ -64,13 +70,19 @@ export function loadClassicScript(src) {
     const script = existing || document.createElement('script');
     script.src = src;
     script.dataset.reactLoader = src;
-    script.onload = () => {
+    script.addEventListener('load', () => {
       script.dataset.loaded = 'true';
       resolve(script);
-    };
-    script.onerror = reject;
+    }, { once: true });
+    script.addEventListener('error', (error) => {
+      // A failed load may be retried later.
+      classicScriptLoads.delete(src);
+      reject(error);
+    }, { once: true });
     if (!existing) document.body.appendChild(script);
   });
+  classicScriptLoads.set(src, load);
+  return load;
 }
 
 export async function ensureRuntimeConfig() {

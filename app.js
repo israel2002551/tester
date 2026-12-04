@@ -3351,10 +3351,18 @@ function updateAnnouncementPromos() {
 async function loadActivePromotions() {
  try {
   activePromotionsState.loading = true;
+  // bogo-promo checks for a token, so send the shopper's, or the public
+  // (anon) key for visitors. With the apikey header alone every request was
+  // refused (401) and the promotions never loaded.
+  let token = SB_KEY;
+  try {
+   token = (await db.auth.getSession()).data.session?.access_token || SB_KEY;
+  } catch (_) {}
   const res = await fetch(`${EDGE_URL}/bogo-promo`, {
    method: 'POST',
    headers: {
     'Content-Type': 'application/json',
+    'Authorization': `Bearer ${token}`,
     'apikey': SB_KEY
    },
    body: JSON.stringify({ action: 'active_promos' })
@@ -9852,6 +9860,105 @@ function switchAdminTab(tab) {
  if (tab === 'upcoming') loadAdminUpcomingProducts();
  if (tab === 'whatsapp-listings') loadAdminWhatsAppListings();
  if (tab === 'bogo-promo') loadAdminBogoPromo();
+ if (tab === 'branding') renderAdminFestiveCard(true);
+}
+
+// Festive decorations (Branding tab). One button per season switches the
+// website's decorations on for every visitor; "Off" removes them. The seasons
+// and their designs live in src/lib/festiveThemes.js and
+// src/components/FestiveDecorations.jsx; the choice is stored in
+// public.site_settings (key festive_theme), which only verified admins change.
+let adminFestiveSetting = null;
+let adminFestiveError = '';
+
+function festiveAdminCardMarkup() {
+ const themes = window.BuysellFestive?.FESTIVE_THEMES || [];
+ const current = adminFestiveSetting?.theme || 'off';
+ const liveTheme = themes.find(theme => theme.key === current);
+ const options = [{ key: 'off', label: 'Off', icon: '' }, ...themes];
+ const defaultMessage = liveTheme ? window.BuysellFestive.festiveMessage(liveTheme, '') : "Leave empty to use each season's own greeting.";
+ const status = adminFestiveError
+  ? `<span class="color-danger">${escHtml(adminFestiveError)}</span>`
+  : liveTheme
+   ? `<i class="fa-solid fa-circle" style="color:#16a34a;font-size:.55rem"></i> <strong>${escHtml(liveTheme.label)}</strong> decorations are live for every visitor.`
+   : 'Decorations are off. Pick a season to decorate the website for everyone.';
+ return `<section class="card card-pad-lg festive-admin-card" data-festive-admin-card>
+  <h3 class="mb-1"><i class="fa-solid fa-gifts color-green"></i> Festive decorations</h3>
+  <p class="text-xs color-text3 mb-3">Decorates the whole website for every visitor during a festive season: a greeting banner with hanging decorations and a gentle falling effect. Switch it off when the season ends.</p>
+  <p class="text-sm mb-3" data-festive-status>${status}</p>
+  <div class="festive-admin-grid">${options.map(option => `
+   <button type="button" class="festive-admin-option${option.key === current ? ' active' : ''}" data-festive-option="${escAttr(option.key)}" onclick="adminSetFestiveTheme(${jsArg(option.key)})" aria-pressed="${option.key === current}">
+    <span class="festive-admin-swatch ${option.key === 'off' ? 'festive-admin-swatch--off' : `festive-banner festive-banner--${escAttr(option.key)}`}" aria-hidden="true"></span>
+    <strong>${option.icon ? `${option.icon} ` : ''}${escHtml(option.label)}</strong>
+    ${option.key === current ? `<small>${option.key === 'off' ? 'Current' : 'Live now'}</small>` : ''}
+   </button>`).join('')}
+  </div>
+  <div class="form-group mt-3">
+   <label class="form-label">Banner message <span class="color-text3">(optional)</span></label>
+   <input class="form-input" data-festive-message maxlength="160" value="${escAttr(adminFestiveSetting?.message || '')}" placeholder="${escAttr(defaultMessage)}">
+   <p class="text-xs color-text3 mt-1">Saved when you pick a season. Leave it empty for the season's own greeting.</p>
+  </div>
+  <label class="festive-admin-toggle"><input type="checkbox" data-festive-effects ${adminFestiveSetting?.effects === false ? '' : 'checked'}> Falling effect (snow, confetti, hearts, petals or stars)</label>
+ </section>`;
+}
+
+async function renderAdminFestiveCard(load = false) {
+ if (!isAdmin()) return;
+ if (load) {
+  try {
+   const { data, error } = await db.from('site_settings').select('value,updated_at').eq('key', 'festive_theme').maybeSingle();
+   if (error) throw error;
+   adminFestiveSetting = { ...(data?.value || { theme: 'off' }), updated_at: data?.updated_at || '' };
+   adminFestiveError = '';
+  } catch (error) {
+   adminFestiveError = /site_settings/.test(error?.message || '')
+    ? 'Festive decorations are not set up yet: run the migration 20261204020000_site_settings_festive_theme.sql.'
+    : 'Could not load the festive setting.';
+  }
+ }
+ document.querySelectorAll('[id="adm-tab-branding"]').forEach(panel => {
+  const existing = panel.querySelector('[data-festive-admin-card]');
+  const holder = document.createElement('div');
+  holder.innerHTML = festiveAdminCardMarkup();
+  if (existing) existing.replaceWith(holder.firstElementChild);
+  else panel.appendChild(holder.firstElementChild);
+ });
+}
+
+function festiveAdminInput(selector) {
+ const nodes = [...document.querySelectorAll(selector)];
+ return nodes.find(node => node.offsetParent !== null) || nodes[0] || null;
+}
+
+async function adminSetFestiveTheme(key) {
+ if (!isAdmin()) return;
+ const themes = window.BuysellFestive?.FESTIVE_THEMES || [];
+ const theme = themes.find(item => item.key === key);
+ if (key !== 'off' && !theme) return;
+ const message = (festiveAdminInput('[data-festive-message]')?.value || '').trim().slice(0, 160);
+ const effects = festiveAdminInput('[data-festive-effects]')?.checked !== false;
+ const value = { theme: key, message: message || null, effects };
+ document.querySelectorAll('[data-festive-option]').forEach(button => { button.disabled = true; });
+ try {
+  const { data, error } = await db.from('site_settings')
+   .upsert({ key: 'festive_theme', value }, { onConflict: 'key' })
+   .select('updated_at')
+   .maybeSingle();
+  if (error) throw error;
+  adminFestiveSetting = { ...value, updated_at: data?.updated_at || new Date().toISOString() };
+  adminFestiveError = '';
+  window.dispatchEvent(new CustomEvent('buysell:festive-theme', { detail: adminFestiveSetting }));
+  toast(
+   key === 'off' ? 'Festive decorations are off' : `${theme.label} decorations are live`,
+   key === 'off' ? 'The website is back to normal for everyone.' : 'Every visitor sees them on their next page load.',
+   'success',
+   4500,
+  );
+ } catch (error) {
+  const notSetUp = /site_settings/.test(error?.message || '');
+  toast('Could not change the decorations', notSetUp ? 'Run the migration 20261204020000_site_settings_festive_theme.sql first.' : (error?.message || 'Please try again.'), 'error', 7000);
+ }
+ renderAdminFestiveCard(false);
 }
 
 function whatsappListingsPanelMarkup() {
@@ -12313,7 +12420,8 @@ function escHtml(s) {
 }
 function escAttr(s) {
  // Safe for use inside HTML attributes
- return String(s||'').replace(/[^a-zA-Z0-9 _\-\.,:@]/g, c => '&#'+c.charCodeAt(0)+';');
+ // Whole characters (the "u" flag): an emoji is one entity, not two broken halves.
+ return String(s||'').replace(/[^a-zA-Z0-9 _\-\.,:@]/gu, c => '&#'+c.codePointAt(0)+';');
 }
 // Use for every value passed as an argument in an inline on*="..." handler.
 // The browser decodes HTML entities before running the handler, so escAttr
