@@ -65,6 +65,24 @@ html #main-nav .nav-legal-link {
   transition: background 0.2s, color 0.2s;
 }
 html #main-nav .nav-legal-link:hover { background: rgba(11, 107, 58, 0.08); color: var(--xp-brand); }
+/* Computers: keep the search box wide enough to show what is typed. The
+   buttons beside it never shrink, so a signed-in row (six links, five icons
+   and Seller Dashboard) squeezed it to about 150px, and the padding for its
+   icons took all of that. Signed-in rows drop Terms and Privacy (also on the
+   Account page), and below 1320px Community and YouTube too (also in the
+   phone menu). Up to 1180px the search box gets its own row, as on phones. */
+@media (min-width: 901px) {
+  html #main-nav .nav-search { min-width: 300px; }
+  html body.is-authenticated #main-nav .nav-legal-link[href="/terms"],
+  html body.is-authenticated #main-nav .nav-legal-link[href="/privacy"] { display: none; }
+}
+@media (min-width: 901px) and (max-width: 1320px) {
+  html body.is-authenticated #main-nav .nav-legal-link[target="_blank"] { display: none; }
+}
+@media (min-width: 901px) and (max-width: 1180px) {
+  html #main-nav .nav-inner { flex-wrap: wrap; height: auto; padding-block: .45rem; }
+  html #main-nav .nav-search { order: 5; flex: 0 0 100%; max-width: 100%; min-width: 0; }
+}
 html #main-nav #nav-auth-inner-btn,
 html #main-nav .btn-primary {
   background: var(--xp-ink); color: #fff; border-radius: 999px;
