@@ -37,6 +37,25 @@ export function cloudinaryImage(url, requestedWidth, { square = false } = {}) {
   return source.replace('/upload/', `/upload/f_auto,q_auto:good,dpr_auto,${crop}/`);
 }
 
+/**
+ * Up to `limit` pictures of a product for search engines: its photos, else
+ * still frames of its Cloudinary videos, never the stock placeholder. Only
+ * copies the site already makes, so crawlers add no Cloudinary resizes:
+ * photos as the product page shows them (1280 px) or, with `original`, as
+ * uploaded (the marketplace grid's copy); video stills as the 480 px card still.
+ */
+export function productSearchImages(product = {}, { limit = 3, original = false } = {}) {
+  const media = productMedia(product).filter(item => !item.url.includes('images.unsplash.com'));
+  const photos = media.filter(item => item.type === 'image');
+  return (photos.length ? photos : media.filter(item => item.type === 'video'))
+    .map(item => {
+      if (item.type === 'video') return cloudinaryImage(item.url, 480, { square: true });
+      return original ? item.url : cloudinaryImage(item.url, 1280);
+    })
+    .filter(url => /^https:\/\//.test(url) && !/\.(mp4|mov|webm|m4v|avi|mkv)(\?.*)?$/i.test(url))
+    .slice(0, limit);
+}
+
 export function categoryLabel(category, fallback) {
   const text = String(category || '').trim();
   if (!text) return fallback;

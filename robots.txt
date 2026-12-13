@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://buysell-marketplace.com/sitemap.xml
+Sitemap: https://www.buysell-marketplace.com/sitemap.xml
+Sitemap: https://www.buysell-marketplace.com/sitemap-products.xml

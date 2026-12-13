@@ -6,6 +6,8 @@ import { createSupabaseClient } from '../lib/browserConfig.js';
 import { money } from '../lib/format.js';
 import { categoryLabel, cloudinaryImage, productColumns, productMedia, shippingFee } from '../lib/productData.js';
 import { readJson, writeJson } from '../lib/storage.js';
+import { setPageMeta } from '../lib/seo.js';
+import { productPageMeta } from '../lib/productSeo.js';
 import { cartLineKey, choiceSummary, cleanChoices, photoOptions, requiredChoices, sizeGuide } from '../lib/productChoices.js';
 
 const productColumnFallbacks = [
@@ -191,7 +193,6 @@ export default function ProductPage() {
         }
         if (!cancelled) {
           setProduct(data);
-          document.title = `${data.name || 'Product'} - BUYSELL Nigeria`;
           setStatus('ready');
         }
       } catch (error) {
@@ -206,6 +207,7 @@ export default function ProductPage() {
   const media = useMemo(() => productMedia(product || {}), [product]);
   const seller = product?.profiles || {};
   const sellerName = seller.store_name || seller.name || 'BUYSELL Seller';
+  const sellerLegalName = seller.store_name || seller.name || '';
   const stock = Number(product?.stock_quantity ?? 1);
   const inStock = stock !== 0;
   const discount = product?.original_price > product?.price ? Math.round((1 - product.price / product.original_price) * 100) : 0;
@@ -216,6 +218,14 @@ export default function ProductPage() {
   const guide = useMemo(() => sizeGuide(product || {}), [product]);
   const photos = useMemo(() => photoOptions(product || {}), [product]);
   const chosenSize = size === '__other' ? customSize.trim() : size;
+
+  // Title, description, canonical link and Product data for Google, which
+  // reads them after running the page. Missing listings are kept out of search.
+  useEffect(() => {
+    if (status === 'ready' && product) return setPageMeta(productPageMeta(product, { sellerName: sellerLegalName, inStock }));
+    if (status === 'missing') return setPageMeta({ title: 'Product not available | BUYSELL Nigeria', robots: 'noindex' });
+    return undefined;
+  }, [status, product, sellerLegalName, inStock]);
 
   // A listing with one stated size ("Size 38") has nothing to choose.
   useEffect(() => {

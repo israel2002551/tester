@@ -151,6 +151,10 @@
   ],
   "rewrites": [
     {
+      "source": "/sitemap-products.xml",
+      "destination": "/api/sitemap-products"
+    },
+    {
       "source": "/product",
       "destination": "/product.html"
     },
