@@ -1,6 +1,7 @@
 /products.html /products 301
 /upcoming.html /upcoming 301
 /terms.html /terms 301
+/about.html /about 301
 /privacy.html /privacy 301
 /category-trending.html /category/trending 301
 /category-phones.html /category/phones 301
@@ -31,6 +32,7 @@
 /products /products.html 200
 /upcoming /upcoming.html 200
 /terms /terms.html 200
+/about /about.html 200
 /privacy /privacy.html 200
 /marketing /marketing.html 200
 /category/trending /category-trending.html 200

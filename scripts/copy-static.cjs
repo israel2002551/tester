@@ -25,6 +25,7 @@ const cleanRouteCopies = [
   ['products.html', 'products/index.html'],
   ['upcoming.html', 'upcoming/index.html'],
   ['terms.html', 'terms/index.html'],
+  ['about.html', 'about/index.html'],
   ['privacy.html', 'privacy/index.html'],
   ['marketing.html', 'marketing/index.html'],
   ['category-trending.html', 'category/trending/index.html'],

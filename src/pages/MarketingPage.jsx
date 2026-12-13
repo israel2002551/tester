@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import BrandLogo from '../components/BrandLogo.jsx';
+import { LandingFooter, LandingNav } from '../components/LandingChrome.jsx';
 import { landingCategories, naira, useLandingCatalog } from '../lib/landingData.js';
 import { describePhoto, preparePhoto, rememberPhotoSearch } from '../lib/imageSearch.js';
+import { reducedMotion, useCountUp, useReveal } from '../lib/reveal.js';
 import '../styles/landing.css';
 
 const rotatingWords = ['fashion', 'phones', 'home finds', 'beauty', 'gadgets'];
@@ -31,9 +32,6 @@ const steps = [
   ['fa-box-open', 'Receive it', 'Doorstep delivery, or collect free from a Safe Hub.'],
 ];
 
-const reducedMotion = () => typeof window !== 'undefined'
-  && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
 function useRotatingWord(words, interval = 2200) {
   const [index, setIndex] = useState(0);
   useEffect(() => {
@@ -42,47 +40,6 @@ function useRotatingWord(words, interval = 2200) {
     return () => clearInterval(timer);
   }, [words, interval]);
   return [words[index], index];
-}
-
-/** Adds `is-in` to `.bh-reveal` elements as they scroll into view. */
-function useReveal(rootRef, deps) {
-  useEffect(() => {
-    const root = rootRef.current;
-    if (!root) return undefined;
-    const targets = root.querySelectorAll('.bh-reveal:not(.is-in)');
-    if (!('IntersectionObserver' in window) || reducedMotion()) {
-      targets.forEach(node => node.classList.add('is-in'));
-      return undefined;
-    }
-    root.classList.add('bh-animate');
-    const observer = new IntersectionObserver(entries => {
-      entries.forEach(entry => {
-        if (!entry.isIntersecting) return;
-        entry.target.classList.add('is-in');
-        observer.unobserve(entry.target);
-      });
-    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
-    targets.forEach(node => observer.observe(node));
-    return () => observer.disconnect();
-  }, deps); // eslint-disable-line react-hooks/exhaustive-deps
-}
-
-function useCountUp(target, duration = 1200) {
-  const [value, setValue] = useState(0);
-  useEffect(() => {
-    if (!target) return undefined;
-    if (reducedMotion()) { setValue(target); return undefined; }
-    let frame;
-    const start = performance.now();
-    const tick = now => {
-      const progress = Math.min(1, (now - start) / duration);
-      setValue(Math.round(target * (1 - (1 - progress) ** 3)));
-      if (progress < 1) frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [target, duration]);
-  return value;
 }
 
 function SearchForm({ id, large = false }) {
@@ -297,21 +254,7 @@ export default function MarketingPage() {
   return (
     <main className="bh" ref={rootRef}>
       <section className="bh-hero" aria-labelledby="bh-hero-title">
-        <header className="bh-nav" aria-label="BUYSELL navigation">
-          <a className="bh-brand" href="/" aria-label="BUYSELL Nigeria home">
-            <BrandLogo variant="transparent" decorative />
-          </a>
-          <nav aria-label="Primary navigation">
-            <a href="/?view=shop">Marketplace</a>
-            <a href="/products">Categories</a>
-            <a href="/category/dropship">1688 Sourcing</a>
-            <a href="/?view=shop&entry=seller&mode=signup">Sell</a>
-          </nav>
-          <div className="bh-nav-actions">
-            <a className="bh-nav-signin" href="/?view=shop&entry=buyer&mode=login">Sign in</a>
-            <a className="bh-btn bh-btn--dark" href="/?view=shop">Shop now</a>
-          </div>
-        </header>
+        <LandingNav />
 
         <div className="bh-hero-grid">
           <div className="bh-hero-copy">
@@ -442,19 +385,7 @@ export default function MarketingPage() {
         </div>
       </section>
 
-      <footer className="bh-footer">
-        <div>
-          <BrandLogo variant="transparent" className="bh-footer-logo" />
-          <p>Shop, sell and source across Nigeria with every payment checked by BUYSELL.</p>
-        </div>
-        <nav aria-label="Footer navigation">
-          <a href="/?view=shop">Marketplace</a>
-          <a href="/products">Categories</a>
-          <a href="/category/dropship">1688 Sourcing</a>
-          <a href="/terms">Terms</a>
-          <a href="/privacy">Privacy</a>
-        </nav>
-      </footer>
+      <LandingFooter />
     </main>
   );
 }

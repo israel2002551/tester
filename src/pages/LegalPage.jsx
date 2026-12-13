@@ -68,6 +68,7 @@ export default function LegalPage({ page }) {
           <a href="/?view=shop">Marketplace</a>
           <a href="/products">Categories</a>
           <a href="/category/dropship">1688 Sourcing</a>
+          <a href="/about">About</a>
         </nav>
         <a className="btn btn-outline btn-sm legal-page-header__action" href={page === 'privacy' ? '/terms' : '/privacy'}>
           {page === 'privacy' ? 'Terms' : 'Privacy'}

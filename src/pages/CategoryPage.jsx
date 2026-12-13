@@ -496,6 +496,7 @@ export default function CategoryPage({ category = 'all' }) {
           <a href="/?view=shop">Marketplace</a>
           <a href="/products">All categories</a>
           <a href="/category/dropship">1688 Sourcing</a>
+          <a href="/about">About us</a>
           <a href="/terms">Terms</a>
           <a href="/privacy">Privacy</a>
         </nav>

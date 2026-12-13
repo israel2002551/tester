@@ -1,0 +1,192 @@
+/* BUYSELL About page (AboutPage). Builds on landing.css; everything is scoped under .ab. */
+
+/* ---------- Hero ---------- */
+.ab-hero { padding-bottom: 0; }
+.ab-hero-inner {
+  position: relative; z-index: 1;
+  max-width: 880px; margin: 0 auto;
+  padding: 84px 16px 112px;
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+}
+.ab-hero h1 {
+  margin: 24px 0 22px;
+  font-weight: 800; font-size: clamp(2.5rem, 5.8vw, 4.9rem); line-height: 1.02;
+  letter-spacing: -0.03em; color: #fff;
+  text-wrap: balance;
+}
+.ab-hero h1 em {
+  font-style: normal; white-space: nowrap; color: var(--bh-gold);
+  background: linear-gradient(transparent 76%, rgba(244, 180, 0, 0.24) 76%);
+}
+.ab-hero-lede {
+  max-width: 40rem; margin: 0 auto 30px;
+  font-size: 1.1rem; line-height: 1.7; color: rgba(255, 255, 255, 0.78);
+  text-wrap: pretty;
+}
+.ab-pills {
+  list-style: none; margin: 0 0 34px; padding: 0;
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 10px;
+}
+.ab-pills li {
+  display: inline-flex; align-items: center; gap: 9px;
+  padding: 9px 16px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 0.9rem; color: rgba(255, 255, 255, 0.88);
+}
+.ab-pills li i { color: var(--bh-gold); }
+.ab-pills strong { color: #fff; font-variant-numeric: tabular-nums; }
+.ab-hero-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+
+/* Order updates floating around the hero (computers only). */
+.ab-float {
+  position: absolute; z-index: 0;
+  display: inline-flex; align-items: center; gap: 9px;
+  padding: 11px 16px; border-radius: 16px;
+  background: rgba(255, 253, 248, 0.96); color: var(--bh-text);
+  font-size: 0.86rem; font-weight: 700;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.3);
+  animation: bh-bob 6s ease-in-out infinite;
+}
+.ab-float i { color: var(--bh-green); }
+.ab-float--1 { --r: -5deg; top: 28%; left: max(3%, calc(50% - 640px)); }
+.ab-float--2 { --r: 4deg; top: 44%; right: max(3%, calc(50% - 640px)); animation-delay: -2s; }
+.ab-float--3 { --r: 3deg; top: 72%; left: max(6%, calc(50% - 600px)); animation-delay: -4s; }
+.ab-float--2 i { color: var(--bh-brand); }
+.ab-float--3 i { color: #d97706; }
+
+/* ---------- Founders ---------- */
+.ab .bh-head--center h2 { max-width: none; }
+.ab-head-sub { max-width: 34rem; margin-top: 14px; text-wrap: balance; font-size: 1.08rem; line-height: 1.6; color: var(--bh-muted); }
+/* The green smile from the BUYSELL logo, drawn under a word. */
+.ab-smile { position: relative; display: inline-block; white-space: nowrap; }
+.ab-smile::after {
+  content: ""; position: absolute; left: 6%; right: 6%; bottom: -0.2em; height: 0.34em;
+  border: 0.085em solid var(--bh-green); border-top: 0;
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+}
+
+.ab-founders {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px;
+  max-width: 1080px; margin: 52px auto 0; padding-bottom: 64px;
+}
+.ab-founder {
+  position: relative; align-self: start;
+  padding: 12px 12px 6px; border-radius: 34px;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    linear-gradient(150deg, rgba(244, 180, 0, 0.7), rgba(31, 157, 85, 0.45) 45%, rgba(19, 32, 26, 0.08)) border-box;
+  box-shadow: 0 40px 70px -40px rgba(10, 26, 18, 0.35);
+}
+.ab-founder:nth-child(2) { margin-top: 64px; }
+.ab-founder-photo {
+  position: relative; overflow: hidden; isolation: isolate;
+  aspect-ratio: 4 / 5; border-radius: 26px;
+  background: var(--bh-cream);
+}
+.ab-founder-photo img {
+  position: absolute; inset: 0; z-index: -1;
+  width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%;
+  transition: transform 0.8s var(--bh-ease);
+}
+.ab-founder-photo::after {
+  /* Starts below the BUYSELL logo on the T-shirts, so the logo stays bright. */
+  content: ""; position: absolute; inset: 62% 0 0; z-index: -1;
+  background: linear-gradient(to top, rgba(8, 30, 19, 0.92), rgba(8, 30, 19, 0.6) 50%, transparent);
+}
+.ab-founder-badge {
+  position: absolute; top: 16px; left: 16px;
+  padding: 8px 14px; border-radius: 999px;
+  background: var(--bh-gold); color: var(--bh-ink);
+  font-size: 0.76rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
+}
+.ab-founder-caption { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 24px 24px; color: #fff; }
+.ab-founder-caption h3 { font-size: clamp(1.55rem, 2.6vw, 2.15rem); font-weight: 800; line-height: 1.08; color: #fff; }
+.ab-founder-caption p { margin-top: 6px; font-weight: 600; color: rgba(255, 255, 255, 0.8); }
+.ab-founder-bio { padding: 20px 14px 18px; font-size: 1.02rem; line-height: 1.72; color: var(--bh-muted); }
+
+/* ---------- Why BUYSELL ---------- */
+.ab-why {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 56px; align-items: center;
+}
+.ab-why-media { position: relative; margin: 0; }
+.ab-why-media img {
+  display: block; width: 100%; height: 520px; object-fit: cover;
+  border-radius: 32px;
+  box-shadow: 0 40px 70px -40px rgba(10, 26, 18, 0.45);
+}
+.ab-why-chip {
+  position: absolute; right: -18px; bottom: 34px;
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 14px 18px; border-radius: 18px;
+  background: #fff; color: var(--bh-text);
+  font-weight: 700; font-size: 0.92rem;
+  box-shadow: 0 24px 50px rgba(10, 26, 18, 0.2);
+}
+.ab-why-chip i {
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+  background: rgba(31, 157, 85, 0.12); color: var(--bh-green);
+}
+.ab-why-copy h2 {
+  margin: 14px 0 20px;
+  font-size: clamp(2rem, 3.8vw, 3.2rem); font-weight: 800; line-height: 1.04; color: var(--bh-text);
+  text-wrap: balance;
+}
+.ab-why-copy p { margin-bottom: 16px; font-size: 1.05rem; line-height: 1.75; color: var(--bh-muted); }
+.ab-why-copy .bh-link { margin-top: 8px; }
+
+/* ---------- Values (dark band from landing.css) ---------- */
+.ab-values::before { display: none; }
+
+/* ---------- Join ---------- */
+.ab-join-lede { text-wrap: balance; max-width: 32rem; margin: -10px auto 26px; color: rgba(255, 255, 255, 0.75); font-size: 1.05rem; line-height: 1.6; }
+.ab-social {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 26px;
+  margin-top: 30px; padding-top: 26px; border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+.ab-social a {
+  display: inline-flex; align-items: center; gap: 8px;
+  color: rgba(255, 255, 255, 0.82) !important; font-weight: 600; text-decoration: none;
+}
+.ab-social a i { color: var(--bh-gold); font-size: 1.05rem; }
+
+.ab .bh-nav nav a[aria-current="page"] { background: rgba(11, 107, 58, 0.1); color: var(--bh-brand); }
+
+/* ---------- Hover (pointer devices only) ---------- */
+@media (hover: hover) {
+  .ab-founder:hover .ab-founder-photo img { transform: scale(1.04); }
+  .ab-social a:hover { color: #fff !important; }
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1180px) {
+  .ab-float { display: none; }
+}
+
+@media (max-width: 900px) {
+  .ab-founders { grid-template-columns: minmax(0, 1fr); max-width: 520px; gap: 28px; }
+  .ab-founder:nth-child(2) { margin-top: 0; }
+  .ab-why { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+  .ab-why-media img { height: 400px; }
+  .ab-why-chip { right: 16px; bottom: -18px; }
+}
+
+@media (max-width: 640px) {
+  .ab-hero-inner { padding: 52px 4px 80px; }
+  .ab-hero h1 { font-size: clamp(2.1rem, 9.5vw, 2.8rem); }
+  .ab-hero h1 em { white-space: normal; }
+  .ab-hero-lede { font-size: 1rem; }
+  .ab-pills { gap: 8px; }
+  .ab-pills li { padding: 8px 13px; font-size: 0.82rem; }
+  .ab-hero-actions .bh-btn { width: 100%; }
+  .ab-founders { margin-top: 36px; padding-bottom: 32px; }
+  .ab-founder { padding: 10px 10px 4px; border-radius: 28px; }
+  .ab-founder-photo { border-radius: 20px; }
+  .ab-founder-caption { padding: 20px 18px 18px; }
+  .ab-founder-bio { padding: 16px 10px 14px; font-size: 0.98rem; }
+  .ab-why-media img { height: 320px; border-radius: 24px; }
+  .ab-why-chip { left: 14px; right: 14px; justify-content: center; font-size: 0.86rem; }
+  .ab-social { flex-direction: column; align-items: center; }
+}

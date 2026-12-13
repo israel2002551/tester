@@ -5,6 +5,7 @@ import MarketplacePage from './pages/MarketplacePage.jsx';
 import CategoryPage from './pages/CategoryPage.jsx';
 import ProductPage from './pages/ProductPage.jsx';
 import LegalPage from './pages/LegalPage.jsx';
+import AboutPage from './pages/AboutPage.jsx';
 import MarketingPage from './pages/MarketingPage.jsx';
 import WhatsAppManagePage from './pages/WhatsAppManagePage.jsx';
 
@@ -70,6 +71,7 @@ export function routeFor(pathname, search = '') {
   if (path === '/manage') return { type: 'whatsapp-manage' };
   if (path === '/privacy' || path === '/privacy.html') return { type: 'legal', page: 'privacy' };
   if (path === '/terms' || path === '/terms.html') return { type: 'legal', page: 'terms' };
+  if (path === '/about' || path === '/about.html') return { type: 'about' };
   if (path === '/marketing' || path === '/marketing.html') return { type: 'marketing' };
   if (categoryRoutes[path]) {
     // `/products?category=...` is the shareable route for seller-defined
@@ -125,5 +127,6 @@ export default function App() {
   if (route.type === 'whatsapp-manage') return <WhatsAppManagePage />;
   if (route.type === 'category') return <CategoryPage category={route.category} />;
   if (route.type === 'legal') return <LegalPage page={route.page} />;
+  if (route.type === 'about') return <AboutPage />;
   return <MarketingPage />;
 }

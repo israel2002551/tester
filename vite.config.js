@@ -8,6 +8,7 @@ const htmlEntries = {
   upcoming: 'upcoming.html',
   privacy: 'privacy.html',
   terms: 'terms.html',
+  about: 'about.html',
   marketing: 'marketing.html',
   'category-trending': 'category-trending.html',
   'category-phones': 'category-phones.html',

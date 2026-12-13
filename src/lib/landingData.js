@@ -77,3 +77,25 @@ export function useLandingCatalog() {
 
   return state;
 }
+
+/** Number of active products, for the About page; null until known or on failure. */
+export function useLiveProductCount() {
+  const [count, setCount] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const db = await createSupabaseClient();
+        const { count: total, error } = await db.from('products')
+          .select('id', { count: 'exact', head: true })
+          .eq('status', 'active');
+        if (error) throw error;
+        if (!cancelled) setCount(total ?? null);
+      } catch (error) {
+        console.warn('Live product count unavailable:', error);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+  return count;
+}
