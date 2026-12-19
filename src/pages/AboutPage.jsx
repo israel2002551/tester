@@ -18,7 +18,7 @@ const founders = [
   },
   {
     slug: 'efe-israel',
-    photo: { file: 'efe-israel-2', width: 832, height: 1245 },
+    photo: { file: 'efe-israel-2', width: 832, height: 1245, credit: 'TIK Media' },
     name: 'Efe Israel',
     badge: 'Co-founder & CTO',
     role: 'Co-founder & Chief Technology Officer',
@@ -35,7 +35,7 @@ const values = [
 ];
 
 function FounderCard({ founder, index }) {
-  const { file, width, height } = founder.photo;
+  const { file, width, height, credit } = founder.photo;
   const base = `/images/team/${file}`;
   return (
     <article className="ab-founder bh-reveal" style={{ '--bh-delay': `${index * 140}ms` }}>
@@ -51,6 +51,7 @@ function FounderCard({ founder, index }) {
         </div>
       </div>
       <p className="ab-founder-bio">{founder.bio}</p>
+      {credit && <p className="ab-founder-credit"><i className="fa-solid fa-camera" aria-hidden="true" /> Photo: {credit}</p>}
     </article>
   );
 }
