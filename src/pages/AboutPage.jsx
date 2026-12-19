@@ -8,6 +8,8 @@ import '../styles/about.css';
 const founders = [
   {
     slug: 'omomofe-peace-princess',
+    // Files in public/images/team: <file>-480.webp, <file>-<width>.webp and <file>-<width>.jpg.
+    photo: { file: 'omomofe-peace-princess', width: 960, height: 1280 },
     name: 'Omomofe Peace Princess',
     badge: 'Founder & CEO',
     role: 'Founder & Chief Executive Officer',
@@ -16,6 +18,7 @@ const founders = [
   },
   {
     slug: 'efe-israel',
+    photo: { file: 'efe-israel-2', width: 832, height: 1245 },
     name: 'Efe Israel',
     badge: 'Co-founder & CTO',
     role: 'Co-founder & Chief Technology Officer',
@@ -32,13 +35,14 @@ const values = [
 ];
 
 function FounderCard({ founder, index }) {
-  const base = `/images/team/${founder.slug}`;
+  const { file, width, height } = founder.photo;
+  const base = `/images/team/${file}`;
   return (
     <article className="ab-founder bh-reveal" style={{ '--bh-delay': `${index * 140}ms` }}>
       <div className="ab-founder-photo">
         <picture>
-          <source type="image/webp" srcSet={`${base}-480.webp 480w, ${base}-960.webp 960w`} sizes="(max-width: 900px) 92vw, 520px" />
-          <img src={`${base}-960.jpg`} width="960" height="1280" alt={founder.alt} loading="lazy" decoding="async" />
+          <source type="image/webp" srcSet={`${base}-480.webp 480w, ${base}-${width}.webp ${width}w`} sizes="(max-width: 900px) 92vw, 520px" />
+          <img src={`${base}-${width}.jpg`} width={width} height={height} alt={founder.alt} loading="lazy" decoding="async" />
         </picture>
         <span className="ab-founder-badge">{founder.badge}</span>
         <div className="ab-founder-caption">

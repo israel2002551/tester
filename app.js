@@ -3494,6 +3494,15 @@ function renderMarketplaceFeedWithSponsoredAds(prods) {
  }
 }
 
+// Ad videos live on Supabase Storage, whose free plan allows 5 GB of downloads
+// a month. Autoplaying them in the feed (about 7 MB a visitor) used that up in
+// December 2026 and took the whole site offline. So a video card shows a still
+// picture, saved beside the video when the ad is uploaded, and the video
+// downloads only when someone taps play.
+function adVideoPosterUrl(mediaUrl) {
+ return String(mediaUrl || '').replace(/\.[a-z0-9]+(\?.*)?$/i, '.jpg');
+}
+
 function renderSponsoredAdCard(ad) {
  const title = ad.title || 'Sponsored offer';
  const description = ad.description || 'Discover an offer selected for BUYSELL shoppers.';
@@ -3501,8 +3510,11 @@ function renderSponsoredAdCard(ad) {
  const destination = sellerId ? '#' : getAdLink(ad);
  const media = ad.media_url
   ? (ad.media_type === 'video'
-   ? `<video src="${escAttr(ad.media_url)}" autoplay muted playsinline loop preload="metadata"></video>
-      <button type="button" class="native-ad-audio" onclick="event.preventDefault();event.stopPropagation();toggleSponsoredAdAudio(this)" aria-label="Turn sound on" aria-pressed="false"><i class="fa-solid fa-volume-xmark"></i><span>Sound on</span></button>`
+   ? `<button type="button" class="native-ad-play" data-ad-video="${escAttr(ad.media_url)}" onclick="event.preventDefault();event.stopPropagation();playSponsoredAdVideo(this)" aria-label="Play video: ${escAttr(title)}">
+       <img class="native-ad-poster" src="${escAttr(adVideoPosterUrl(ad.media_url))}" alt="" loading="lazy" onerror="this.remove()">
+       <span class="native-ad-play-icon"><i class="fa-solid fa-play"></i></span>
+       <span class="native-ad-play-label">Tap to play</span>
+      </button>`
    : `<img src="${escAttr(ad.media_url)}" alt="${escAttr(title)}" loading="lazy">`)
   : `<div class="native-ad-media-fallback"><i class="fa-solid fa-bullhorn"></i></div>`;
 
@@ -3517,20 +3529,50 @@ function renderSponsoredAdCard(ad) {
  </article>`;
 }
 
-function toggleSponsoredAdAudio(button) {
- const video = button.closest('.native-sponsored-card')?.querySelector('video');
- if (!video) return;
+function playSponsoredAdVideo(button) {
+ const src = button?.dataset.adVideo;
+ if (!src) return;
+ const video = document.createElement('video');
+ video.src = src;
+ video.controls = true;
+ video.playsInline = true;
+ video.preload = 'auto';
+ const poster = button.querySelector('img.native-ad-poster');
+ if (poster?.complete && poster.naturalWidth) video.poster = poster.src;
+ button.replaceWith(video);
+ video.play().catch(() => {});
+}
 
- const shouldEnableSound = video.muted || video.volume === 0;
- video.muted = !shouldEnableSound;
- video.volume = shouldEnableSound ? 1 : 0;
- if (shouldEnableSound) video.play().catch(() => {});
-
- button.setAttribute('aria-pressed', String(shouldEnableSound));
- button.setAttribute('aria-label', shouldEnableSound ? 'Mute video' : 'Turn sound on');
- button.innerHTML = shouldEnableSound
-  ? '<i class="fa-solid fa-volume-high"></i><span>Sound on</span>'
-  : '<i class="fa-solid fa-volume-xmark"></i><span>Sound off</span>';
+/** A still from a video file (JPEG, at most 720 px wide), or null if the browser cannot make one. */
+async function videoPosterBlob(file) {
+ const url = URL.createObjectURL(file);
+ const video = document.createElement('video');
+ const waitFor = (event, ms) => new Promise((resolve, reject) => {
+  const timer = setTimeout(() => reject(new Error(`${event} timed out`)), ms);
+  video.addEventListener(event, () => { clearTimeout(timer); resolve(); }, { once: true });
+  video.addEventListener('error', () => { clearTimeout(timer); reject(new Error('video error')); }, { once: true });
+ });
+ try {
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = 'auto';
+  video.src = url;
+  await waitFor('loadeddata', 15000);
+  video.currentTime = Math.min(1, (Number(video.duration) || 2) / 2);
+  await waitFor('seeked', 10000);
+  const scale = Math.min(1, 720 / (video.videoWidth || 720));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round((video.videoWidth || 720) * scale));
+  canvas.height = Math.max(1, Math.round((video.videoHeight || 405) * scale));
+  canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+  return await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82));
+ } catch (error) {
+  console.warn('Could not make a still for the ad video:', error);
+  return null;
+ } finally {
+  video.removeAttribute('src');
+  URL.revokeObjectURL(url);
+ }
 }
 
 function observeSponsoredAdViews(scope = document) {
@@ -15621,6 +15663,18 @@ async function initiateAdPayment() {
  });
  
  if (upErr) throw upErr;
+
+ // A still picture for the feed card, which plays the video only when tapped.
+ if (isVideo) {
+  const poster = await videoPosterBlob(file);
+  if (poster) {
+   const { error: posterErr } = await db.storage.from('uploads').upload(path.replace(/\.[^./]+$/, '.jpg'), poster, {
+    contentType: 'image/jpeg',
+    upsert: true,
+   });
+   if (posterErr) console.warn('Ad video still was not saved:', posterErr);
+  }
+ }
  
  const { data } = db.storage.from('uploads').getPublicUrl(path);
  mediaUrl = data.publicUrl;

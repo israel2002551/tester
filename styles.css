@@ -5086,28 +5086,54 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
  font-size: 2rem;
  background: radial-gradient(circle at 30% 20%, #35a660, #0c4529 70%);
 }
-.native-ad-audio {
- position: absolute;
- z-index: 1;
- right: .7rem;
- bottom: .7rem;
- display: inline-flex;
- align-items: center;
- gap: .4rem;
- min-height: 34px;
- padding: .45rem .65rem;
- border: 1px solid rgba(255, 255, 255, .38);
- border-radius: 999px;
+/* Video ads show a still and load the video only when tapped (see renderSponsoredAdCard). */
+.native-ad-play {
+ position: relative;
+ display: grid;
+ place-items: center;
+ align-content: center;
+ gap: .55rem;
+ width: 100%;
+ height: 100%;
+ min-height: 224px;
+ padding: 0;
+ border: 0;
  color: #fff;
- background: rgba(4, 28, 16, .8);
- box-shadow: 0 6px 15px rgba(0, 0, 0, .2);
+ background: radial-gradient(circle at 30% 20%, #35a660, #0c4529 70%);
  font: inherit;
- font-size: .73rem;
- font-weight: 800;
  cursor: pointer;
 }
-.native-ad-audio:hover,
-.native-ad-audio:focus-visible { background: #0b5f37; outline: 3px solid rgba(34, 197, 94, .32); outline-offset: 2px; }
+.native-ad-media .native-ad-play .native-ad-poster {
+ position: absolute;
+ inset: 0;
+ min-height: 0;
+}
+.native-ad-play-icon {
+ position: relative;
+ display: grid;
+ place-items: center;
+ width: 58px;
+ height: 58px;
+ border-radius: 50%;
+ color: #0a1a12;
+ background: #f4b400;
+ box-shadow: 0 0 0 8px rgba(244, 180, 0, .25), 0 12px 26px rgba(0, 0, 0, .3);
+ font-size: 1.15rem;
+ transition: transform .2s ease;
+}
+.native-ad-play-icon i { margin-left: 3px; }
+.native-ad-play-label {
+ position: relative;
+ padding: .3rem .7rem;
+ border-radius: 999px;
+ background: rgba(4, 28, 16, .72);
+ font-size: .74rem;
+ font-weight: 800;
+ letter-spacing: .02em;
+}
+.native-ad-play:hover .native-ad-play-icon,
+.native-ad-play:focus-visible .native-ad-play-icon { transform: scale(1.08); }
+.native-ad-play:focus-visible { outline: 3px solid rgba(244, 180, 0, .6); outline-offset: -3px; }
 .native-ad-body {
  display: flex;
  flex-direction: column;
@@ -5165,13 +5191,13 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
  .native-sponsored-card { grid-column: 1 / -1; grid-template-columns: minmax(118px, 38%) minmax(0, 1fr); min-height: 168px; border-radius: 18px; }
  .native-ad-media img,
  .native-ad-media video,
+ .native-ad-play,
  .native-ad-media-fallback { min-height: 168px; }
  .native-ad-body { padding: 1rem; }
  .native-ad-label { margin-bottom: .45rem; font-size: .61rem; }
  .native-ad-body h3 { font-size: 1rem; }
  .native-ad-body p { margin: .42rem 0 .8rem; font-size: .76rem; -webkit-line-clamp: 2; }
- .native-ad-audio { right: .45rem; bottom: .45rem; min-height: 30px; padding: .36rem .48rem; }
- .native-ad-audio span { display: none; }
+ .native-ad-play-icon { width: 48px; height: 48px; font-size: 1rem; }
  .native-ad-cta { padding: .55rem .7rem; font-size: .72rem; }
 }
 
