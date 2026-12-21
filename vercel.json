@@ -3,6 +3,16 @@
   "trailingSlash": false,
   "redirects": [
     {
+      "source": "/sourcing",
+      "destination": "/category/dropship",
+      "permanent": true
+    },
+    {
+      "source": "/product/legacy-:id",
+      "destination": "/product?id=:id",
+      "permanent": true
+    },
+    {
       "source": "/category-trending",
       "destination": "/category/trending",
       "permanent": true
