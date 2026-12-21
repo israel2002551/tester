@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { commissionForSellerPrice } from "../_shared/commission.ts";
+import { cleanListingText } from "./priceText.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -36,34 +37,6 @@ const LEGACY_LISTED_GROUPS = new Set([
   "120363425601990856@g.us",
   "120363408122221974@g.us",
 ]);
-
-function stripPriceFromText(text: string): string {
-  if (!text) return "";
-  return text
-    .replace(/(?:\bprice\b|\basking\b|\bcost\b|\bgoing for\b|\bselling for\b|\blast price\b|\bfor\b|\bat\b|\bonly\b|\beach\b)\s*[:=#-]?\s*(?:₦|NGN|Naira|N)?\s*(?:\d{1,3}(?:[ ,]\d{3})+|\d+(?:[.,]\d+)?)(?:\s*(?:k|m|thousand|million))?/gi, "")
-    .replace(/(?:₦|\bngn\b|\bnaira\b|\bN(?=\s*\d))\s*(?:\d{1,3}(?:[ ,]\d{3})+|\d+(?:[.,]\d+)?)(?:\s*(?:k|m|thousand|million))?/gi, "")
-    .replace(/\b\d{1,3}(?:,\d{3})+(?:\.\d+)?\b/g, "")
-    // Remove "Price: 350k", "Cost: ₦50,000", "Going for 1.5m", "last price 25k", etc.
-    .replace(/(?:\bprice\b|\basking\b|\bcost\b|\bgoing for\b|\bselling for\b|\blast price\b)\s*[:=-]?\s*(?:₦|NGN)?\s*[\d,]+(?:\.\d+)?\s*[kKmM]?/gi, "")
-    // Remove remaining price phrases like "last price", "asking price"
-    .replace(/\b(?:last|asking)\s+price\b/gi, "")
-    // Remove Naira symbols and following numbers e.g. ₦50,000, ₦ 350k
-    .replace(/₦\s*[\d,]+(?:\.\d+)?\s*[kKmM]?/gi, "")
-    // Remove NGN numbers e.g. NGN 50,000
-    .replace(/\bngn\s*[\d,]+(?:\.\d+)?\s*[kKmM]?/gi, "")
-    // Remove standalone shorthand e.g. 350k, 45k, 1.5m, 2.5M
-    .replace(/(^|\s)\d+(?:[.,]\d+)?\s*[kKmM]\b/gi, "$1")
-    // Remove standalone amounts with 4-9 digits if preceded by sale words
-    .replace(/(?:\bfor\b|\bat\b|\b#)\s*[\d,]{4,10}\b/gi, "")
-    // Clean up repetitive or orphaned punctuation
-    .replace(/[ \t]+/g, " ")
-    .replace(/\s*([.,;:!?-])\s*([.,;:!?-])+/g, "$1")
-    .replace(/\s+([.,;:!?])/g, "$1")
-    .replace(/^\s*[,:;-]\s*/gm, "")
-    .replace(/\s*[,:;-]\s*$/gm, "")
-    .replace(/\n\s*\n\s*\n/g, "\n\n")
-    .trim();
-}
 
 function json(body: Record<string, unknown>, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -544,14 +517,17 @@ async function ingest(admin: ReturnType<typeof createClient>, req: Request, body
   const manageToken = value(body.manage_token, 200);
   const groupJid = value(body.group_jid, 200);
   const senderJid = value(body.sender_jid, 200);
-  const title = value(body.title, 300);
+  const rawTitle = value(body.title, 300);
   const price = finiteNumber(body.price);
-  if (!sourceMessageId || !manageToken || !groupJid || !senderJid || title.length < 3) {
+  if (!sourceMessageId || !manageToken || !groupJid || !senderJid || rawTitle.length < 3) {
     return json({ error: "Listing source, seller, management token, and title are required." }, 400);
   }
   if (price === null || price <= 0 || price > 99_995_000) {
     return json({ error: "A fixed source price between ₦1 and ₦99,995,000 is required for a marketplace listing." }, 400);
   }
+  // Captions like "19000 boxed" become the title; the price must not.
+  const cleanTitle = cleanListingText(rawTitle, price);
+  const title = cleanTitle.length >= 3 ? cleanTitle : "Marketplace Item";
 
   const { data: existing, error: existingError } = await admin
     .from("whatsapp_listing_meta")
@@ -578,10 +554,10 @@ async function ingest(admin: ReturnType<typeof createClient>, req: Request, body
   const images = media.filter((item) => item.type === "image").map((item) => item.url);
   const videos = media.filter((item) => item.type === "video").map((item) => item.url);
   const rawDescription = value(body.description, 2_000);
-  const description = stripPriceFromText(rawDescription);
+  const description = cleanListingText(rawDescription, price);
   const brand = value(body.brand, 80);
   const rawSpecs = value(body.specs, 500);
-  const specs = stripPriceFromText(rawSpecs);
+  const specs = cleanListingText(rawSpecs, price);
   const detailLines = [description, brand ? `Brand: ${brand}` : "", specs ? `Details: ${specs}` : ""].filter(Boolean);
   const shippingFee = Math.max(0, finiteNumber(Deno.env.get("WHATSAPP_LISTING_SHIPPING_FEE")) ?? 2_500);
 
@@ -728,12 +704,14 @@ async function changeListing(admin: ReturnType<typeof createClient>, listing: Se
     if (listing.meta.sold_at) return json({ error: "Sold listings cannot be edited." }, 409);
     const updates = body.updates && typeof body.updates === "object" ? body.updates as Record<string, unknown> : {};
     const patch: Record<string, unknown> = {};
+    // Prices stay out of the name and description, as for a new import.
+    const sourcePrice = ("price" in updates ? finiteNumber(updates.price) : null) ?? finiteNumber(listing.meta.source_price);
     if ("title" in updates) {
-      const title = value(updates.title, 300);
-      if (title.length < 3) return json({ error: "Title must be at least 3 characters." }, 400);
+      const title = cleanListingText(value(updates.title, 300), sourcePrice);
+      if (title.length < 3) return json({ error: "Title must be at least 3 characters, not counting the price." }, 400);
       patch.name = title;
     }
-    if ("description" in updates) patch.description = value(updates.description, 2_000);
+    if ("description" in updates) patch.description = cleanListingText(value(updates.description, 2_000), sourcePrice);
     if ("location" in updates) patch.location = value(updates.location, 100);
     if ("category" in updates) patch.category = nativeCategory(updates.category);
     if ("condition" in updates) patch.condition = nativeCondition(updates.condition);
