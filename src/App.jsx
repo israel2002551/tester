@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { flushSync } from 'react-dom';
 import { runViewTransition } from './lib/viewTransitions.js';
+import { setPageMeta } from './lib/seo.js';
+import { routeSeo } from './lib/routeSeo.js';
 import MarketplacePage from './pages/MarketplacePage.jsx';
 import CategoryPage from './pages/CategoryPage.jsx';
 import ProductPage from './pages/ProductPage.jsx';
@@ -121,6 +123,13 @@ export default function App() {
   }, []);
 
   const route = routeFor(currentLocation.pathname, currentLocation.search);
+
+  // One canonical address per page for Google, and noindex on private screens.
+  useEffect(() => {
+    const meta = routeSeo(routeFor(currentLocation.pathname, currentLocation.search), currentLocation.pathname, currentLocation.search);
+    return meta ? setPageMeta(meta) : undefined;
+  }, [currentLocation.pathname, currentLocation.search]);
+
   if (route.type === 'marketplace') return <MarketplacePage />;
 
   if (route.type === 'product') return <ProductPage />;
