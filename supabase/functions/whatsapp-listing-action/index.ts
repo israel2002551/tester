@@ -20,6 +20,11 @@ const NATIVE_CATEGORIES = new Set([
 const NATIVE_CONDITIONS = new Set(["new", "used-like-new", "used-good"]);
 // Shop cards say "Only N left" at 5 or fewer, so imported listings start above that.
 const IMPORTED_STOCK_QUANTITY = 10;
+// The lowest seller price an import may have. On 22 December 2026 every
+// import under N100 was a non-product or a misread price (sale posts,
+// payment screenshots, "Valid 13th-19th" read as N20, a bed frame at N70),
+// and the cheapest real item was N400 earrings.
+const MIN_IMPORT_SOURCE_PRICE = 200;
 // Where the approved groups' sellers are. On 22 December 2026 almost every
 // imported listing that named a place was in Benin City, in every group, and
 // most named none. A listing with no usable place gets this city
@@ -530,6 +535,13 @@ async function ingest(admin: ReturnType<typeof createClient>, req: Request, body
   }
   if (price === null || price <= 0 || price > 99_995_000) {
     return json({ error: "A fixed source price between ₦1 and ₦99,995,000 is required for a marketplace listing." }, 400);
+  }
+  if (price < MIN_IMPORT_SOURCE_PRICE) {
+    // Answered as "not created" rather than an error: the collector retries
+    // a post whose import fails (reading it again each time) and would not
+    // confirm the post's other items to the seller.
+    console.info(`Skipped a WhatsApp import priced ₦${price}, under ₦${MIN_IMPORT_SOURCE_PRICE}.`);
+    return json({ created: false, product_id: null, skipped: "price_below_minimum", minimum_price: MIN_IMPORT_SOURCE_PRICE });
   }
   // Captions like "19000 boxed" become the title; the price must not.
   const cleanTitle = cleanListingText(rawTitle, price);
