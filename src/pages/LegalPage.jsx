@@ -10,7 +10,7 @@ const legalContent = {
       ['How We Protect Your Data', 'Data is encrypted in transit using SSL/TLS and stored through Supabase infrastructure. We do not sell your personal information to third parties.'],
       ['Information Sharing', 'Delivery details are shared only with sellers to fulfill orders. Service provider contact information may be visible to potential clients on the platform. We may share data with law enforcement or regulators when legally required.'],
       ['Your Rights', 'You may request deletion of your account and personal data from your BUYSELL account page. Some order, dispute, fraud-prevention, tax, and accounting records may be retained where required by law or legitimate marketplace safety obligations. Nigerian data protection regulations apply.'],
-      ['Account Deletion', 'Signed-in users can open their account page from the profile icon and choose Delete My Account. This removes the login account and personal profile where possible. You can also contact support@buysell.ng for help with privacy requests.'],
+      ['Account Deletion', 'Signed-in users can open their account page from the profile icon and choose Delete My Account. This removes the login account and personal profile where possible. You can also contact buysellmarketplacenigeria@gmail.com for help with privacy requests.'],
     ],
   },
   terms: {
@@ -24,7 +24,7 @@ const legalContent = {
       ['5. Prohibited Activities', ['Selling counterfeit, stolen, or illegal goods.', 'Manipulating reviews or ratings.', 'Harassing other users.', 'Using the platform for money laundering or fraudulent transactions.', 'Attempting to bypass required transaction safety checks or platform rules.']],
       ['6. Dispute Resolution', 'Disputes between buyers and sellers are handled by the BUYSELL admin team. Both parties must provide evidence. Admin decisions are final. Unresolved disputes may be escalated to the appropriate Nigerian consumer protection authority.'],
       ['7. Account Termination', 'BUYSELL reserves the right to suspend or terminate any account that violates these terms. Suspended accounts may appeal by contacting support within 14 days.'],
-      ['8. Questions', 'For questions about these terms, contact support@buysell.ng.'],
+      ['8. Questions', 'For questions about these terms, contact buysellmarketplacenigeria@gmail.com.'],
     ],
   },
 };

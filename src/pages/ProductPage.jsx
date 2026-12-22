@@ -9,6 +9,7 @@ import { readJson, writeJson } from '../lib/storage.js';
 import { setPageMeta } from '../lib/seo.js';
 import { productPageMeta } from '../lib/productSeo.js';
 import { cartLineKey, choiceSummary, cleanChoices, photoOptions, requiredChoices, sizeGuide } from '../lib/productChoices.js';
+import { productLink, shareProductStatus } from '../lib/statusCard.js';
 
 const productColumnFallbacks = [
   // `audience` tells kids' clothes apart, for the sizes offered.
@@ -320,7 +321,8 @@ export default function ProductPage() {
   async function shareProduct() {
     const text = `Check out "${product.name}" for ${money(product.price)} on BUYSELL Nigeria.`;
     const imageUrl = media.find(item => item.type === 'image')?.url || product.image_url || '';
-    const shareData = { title: product.name, text, url: window.location.href };
+    const url = productLink(product);
+    const shareData = { title: product.name, text, url };
     let imageFile = null;
     if (navigator.share && imageUrl && typeof File !== 'undefined') {
       try {
@@ -342,7 +344,7 @@ export default function ProductPage() {
         await navigator.share(shareData);
         return;
       }
-      await navigator.clipboard?.writeText(`${window.location.href}\n${text}`);
+      await navigator.clipboard?.writeText(`${url}\n${text}`);
       setToast('Product link copied');
     } catch (error) {
       if (error?.name !== 'AbortError') setToast('Could not open sharing');
@@ -524,9 +526,14 @@ export default function ProductPage() {
             <header className="product-detail-heading">
               <div className="product-detail-overline">
                 <span className="product-detail-kicker">{categoryLabel(product.category, 'BUYSELL Product')}</span>
-                <button className="product-detail-share" onClick={shareProduct} type="button" title="Share product" aria-label="Share product">
-                  <i className="fa-solid fa-share-nodes" />
-                </button>
+                <span className="product-detail-share-group">
+                  <button className="product-detail-share product-detail-status" onClick={() => shareProductStatus(product)} type="button" title="Post to WhatsApp Status" aria-label="Post to WhatsApp Status">
+                    <i className="fa-brands fa-whatsapp" />
+                  </button>
+                  <button className="product-detail-share" onClick={shareProduct} type="button" title="Share product" aria-label="Share product">
+                    <i className="fa-solid fa-share-nodes" />
+                  </button>
+                </span>
               </div>
               <h1>{product.name || 'Product'}</h1>
             </header>

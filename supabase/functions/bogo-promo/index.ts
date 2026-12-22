@@ -331,7 +331,59 @@ type CheckoutQuote = {
   delivery_mode: "delivery" | "pickup";
   shipping_groups: Array<{ seller_name: string; fee: number }>;
   pricing: ReturnType<typeof calculateBogoPricing>;
+  referral: ReferralDiscount;
 };
+
+// Buyer referrals: a buyer who comes through another user's referral link
+// (/ref/<code>) gets N500 off their first order. BUYSELL pays for it: sellers
+// and the courier are paid in full (the allocation ledger is unchanged), and
+// the order records it as referral_discount_amount (migration
+// 20261222080000). The code comes from checkout (the link the buyer opened)
+// or the buyer's profile (saved at sign-up). A database index refuses a
+// second such order for a buyer unless the first is cancelled.
+const REFERRAL_BUYER_DISCOUNT = 500;
+// So the discount is never most of a small order.
+const REFERRAL_BUYER_MIN_MERCHANDISE = 2_000;
+type ReferralDiscount = { amount: number; code: string; note: string };
+const NO_REFERRAL: ReferralDiscount = { amount: 0, code: "", note: "" };
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The buyer's referral discount for this order. Any failed check means no discount. */
+async function referralDiscountFor(
+  admin: ReturnType<typeof createClient>,
+  user: { id: string } | null,
+  body: Record<string, unknown>,
+  merchandiseTotal: number,
+): Promise<ReferralDiscount> {
+  if (!user?.id) return NO_REFERRAL;
+  const { data: buyer } = await admin.from("profiles").select("referred_by").eq("id", user.id).maybeSingle();
+  const code = cleanString(body.referral_code, 80) || cleanString(buyer?.referred_by, 80);
+  // Codes are letters, digits, "_" and "-" (or a user id), so they are safe in the filter below.
+  if (!/^[A-Za-z0-9_-]{3,80}$/.test(code)) return NO_REFERRAL;
+  const referrers = admin.from("profiles").select("id").limit(1);
+  const { data: found, error: referrerError } = UUID_PATTERN.test(code)
+    ? await referrers.or(`referral_code.eq.${code},id.eq.${code}`)
+    : await referrers.eq("referral_code", code);
+  const referrerId = found?.[0]?.id;
+  if (referrerError || !referrerId || referrerId === user.id) return NO_REFERRAL;
+  const { count, error: ordersError } = await admin
+    .from("orders")
+    .select("id", { count: "exact", head: true })
+    .eq("buyer_id", user.id)
+    .neq("status", "cancelled");
+  if (ordersError || count === null) return NO_REFERRAL;
+  if (count > 0) return NO_REFERRAL;
+  if (merchandiseTotal < REFERRAL_BUYER_MIN_MERCHANDISE) {
+    const short = REFERRAL_BUYER_MIN_MERCHANDISE - merchandiseTotal;
+    return { ...NO_REFERRAL, note: `Add ₦${short.toLocaleString("en-NG")} more to get ₦${REFERRAL_BUYER_DISCOUNT.toLocaleString("en-NG")} off with your referral.` };
+  }
+  return { amount: Math.min(REFERRAL_BUYER_DISCOUNT, merchandiseTotal), code, note: "Referral discount on your first order." };
+}
+
+/** What the buyer pays: the priced total less any referral discount. */
+function payableTotal(quote: CheckoutQuote) {
+  return Math.max(0, quote.pricing.total_amount - quote.referral.amount);
+}
 
 class RequestError extends Error {
   constructor(message: string, readonly status = 400) {
@@ -565,7 +617,11 @@ function shippingGroupsFor(items: PricedProduct[], deliveryMode: "delivery" | "p
   return [{ seller_name: "BUYSELL delivery", fee: BUYSELL_DELIVERY_FEE }];
 }
 
-async function buildCheckoutQuote(admin: ReturnType<typeof createClient>, body: Record<string, unknown>): Promise<CheckoutQuote> {
+async function buildCheckoutQuote(
+  admin: ReturnType<typeof createClient>,
+  body: Record<string, unknown>,
+  user: { id: string } | null = null,
+): Promise<CheckoutQuote> {
   const cart = normaliseCart(body.cart);
   const settings = await loadSettings(admin);
   const requestedPrimaryId = primaryIdFor(body);
@@ -605,6 +661,7 @@ async function buildCheckoutQuote(admin: ReturnType<typeof createClient>, body: 
     settings,
     shipping_groups: shippingGroups,
   });
+  const referral = await referralDiscountFor(admin, user, body, pricing.merchandise_total);
 
   return {
     settings,
@@ -614,6 +671,7 @@ async function buildCheckoutQuote(admin: ReturnType<typeof createClient>, body: 
     delivery_mode: deliveryMode,
     shipping_groups: shippingGroups,
     pricing,
+    referral,
   };
 }
 
@@ -665,7 +723,8 @@ function publicQuote(quote: CheckoutQuote) {
     platform_shipping_subsidy: pricing.platform_shipping_subsidy,
     is_free_shipping_applied: pricing.is_free_shipping_applied,
     merchandise_total: pricing.merchandise_total,
-    total_amount: pricing.total_amount,
+    total_amount: payableTotal(quote),
+    referral: { discount_amount: quote.referral.amount, note: quote.referral.note },
     bogo: {
       enabled: quote.settings.bogo_promo_enabled,
       min_order_value: quote.settings.bogo_min_order_value,
@@ -709,6 +768,7 @@ function quoteFingerprint(quote: CheckoutQuote) {
     free_shipping_mode: quote.settings.free_shipping_mode,
     free_shipping_enabled: quote.settings.free_shipping_promo_enabled,
     allow_promo_stacking: quote.settings.allow_promo_stacking,
+    referral_discount: quote.referral.amount,
   });
 }
 
@@ -890,7 +950,9 @@ async function insertPendingOrderWithAllocations(
     // allocation ledger below is authoritative for multi-seller BOGO orders.
     seller_id: quote.paid_items[0]?.seller_id || null,
     items: orderItems,
-    total_amount: pricing.total_amount,
+    total_amount: payableTotal(quote),
+    referral_code: quote.referral.code || null,
+    referral_discount_amount: quote.referral.amount,
     status: "pending",
     payment_method: options.payment_method,
     payment_ref: options.payment_ref,
@@ -922,7 +984,8 @@ async function insertPendingOrderWithAllocations(
       shipping_discount_amount: pricing.shipping_discount_amount,
       platform_shipping_subsidy: pricing.platform_shipping_subsidy,
       is_free_shipping_applied: pricing.is_free_shipping_applied,
-      total_amount: pricing.total_amount,
+      referral_discount_amount: quote.referral.amount,
+      total_amount: payableTotal(quote),
       checkout_fingerprint: quoteFingerprint(quote),
     },
     free_shipping_pricing_snapshot: {
@@ -947,6 +1010,10 @@ async function insertPendingOrderWithAllocations(
     .insert(orderPayload)
     .select("id,total_amount")
     .single();
+  if (orderError?.code === "23505" && quote.referral.amount > 0) {
+    // orders_one_referral_discount_per_buyer: another order took the discount first.
+    throw new RequestError("Your referral discount is already on another order. Go back a step to see the new total.", 409);
+  }
   if (orderError || !order) throw new Error(orderError?.message || "Could not create the order.");
 
   const allocations = pricing.allocations.map((allocation) => ({
@@ -1007,7 +1074,7 @@ async function createTransferOrder(
   body: Record<string, unknown>,
 ) {
   const proofUrl = validateProofUrl(body.proof_url);
-  const quote = await buildCheckoutQuote(admin, body);
+  const quote = await buildCheckoutQuote(admin, body, user);
   const delivery = orderDeliveryDetails(body, quote.delivery_mode);
   const paymentRef = cleanString(body.payment_ref ?? body.transfer_ref, 160);
   const order = await insertPendingOrderWithAllocations(admin, user, delivery, quote, {
@@ -1204,7 +1271,7 @@ serve(async (req) => {
     const user = await requireUser(admin, req);
 
     if (action === "quote") {
-      const quote = await buildCheckoutQuote(admin, body);
+      const quote = await buildCheckoutQuote(admin, body, user);
       return json({ success: true, quote: publicQuote(quote) });
     }
     if (action === "eligible_gifts" || action === "get_eligible_free_gifts" || action === "geteligiblefreegifts") {

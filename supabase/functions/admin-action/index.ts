@@ -14,61 +14,10 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-function missingColumn(error: any) {
-  const text = `${error?.message || ''} ${error?.details || ''} ${error?.hint || ''}`
-  const quoted = text.match(/'([^']+)' column/i) || text.match(/column "([^"]+)"/i)
-  return quoted?.[1] || ''
-}
-
-async function insertReferralEarning(adminClient: any, payload: Record<string, unknown>) {
-  const insertPayload = { ...payload }
-
-  for (let attempt = 0; attempt < 12; attempt++) {
-    const { error } = await adminClient.from('referrals').upsert(insertPayload, { onConflict: 'referrer_id,referred_id' })
-    if (!error) return
-
-    const column = missingColumn(error)
-    if (!column || !(column in insertPayload)) throw error
-    delete insertPayload[column]
-  }
-
-  throw new Error('Could not create referral earning with the available referrals table columns')
-}
-
-async function awardSellerActivationReferral(adminClient: any, sellerId: string) {
-  if (!sellerId) return
-
-  const { data: seller, error } = await adminClient
-    .from('profiles')
-    .select('id,name,email,referred_by')
-    .eq('id', sellerId)
-    .maybeSingle()
-  if (error) throw error
-
-  const referralCode = String(seller?.referred_by || '').trim()
-  if (!referralCode) return
-
-  const referrerQuery = adminClient
-    .from('profiles')
-    .select('id')
-  const uuidLike = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(referralCode)
-  const { data: referrer, error: referrerError } = uuidLike
-    ? await referrerQuery.or(`referral_code.eq.${referralCode},id.eq.${referralCode}`).maybeSingle()
-    : await referrerQuery.eq('referral_code', referralCode).maybeSingle()
-  if (referrerError) throw referrerError
-  if (!referrer?.id || referrer.id === sellerId) return
-
-  const amount = Number(Deno.env.get('AFFILIATE_REWARD_NAIRA') || '5000')
-  await insertReferralEarning(adminClient, {
-    referrer_id: referrer.id,
-    referred_id: sellerId,
-    referred_name: seller?.name || 'New Seller',
-    referred_email: seller?.email || '',
-    source: 'seller_activation',
-    amount,
-    paid: false,
-  })
-}
+// Referral earnings are no longer created here. A referrer earns when the seller
+// they referred has their first order delivered, recorded by the database
+// (buysell_award_seller_first_sale_referral, migration 20261222080000), so it
+// happens whoever marks the order delivered.
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -156,9 +105,6 @@ serve(async (req) => {
           .update(updateData)
           .eq('id', target_id)
         if (error) throw error
-        if (updateData.commission_paid === true) {
-          await awardSellerActivationReferral(adminClient, target_id)
-        }
         break
       }
 
@@ -224,7 +170,6 @@ serve(async (req) => {
           .eq('id', target_id)
         // Listings without a price stay off: the database refuses them live.
         await adminClient.from('products').update({ status: 'active' }).eq('seller_id', target_id).gt('price', 0)
-        await awardSellerActivationReferral(adminClient, target_id)
         break
       }
 
@@ -347,7 +292,6 @@ serve(async (req) => {
           await adminClient.from('profiles')
             .update({ commission_paid: true, is_suspended: false, trial_end: paidUntil })
             .eq('id', sellerId)
-          await awardSellerActivationReferral(adminClient, sellerId)
         }
         break
       }

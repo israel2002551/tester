@@ -4536,6 +4536,9 @@ body:not(.is-authenticated) #main-nav #nav-user-btns {
  transition: .2s ease;
 }
 .product-detail-share:hover { color: #fff; border-color: #12683d; background: #12683d; transform: translateY(-1px); }
+.product-detail-share-group { display: flex; gap: .45rem; flex: 0 0 auto; }
+.product-detail-status { color: #15803d; font-size: 1.15rem; }
+.product-detail-status:hover { border-color: #25d366; background: #25d366; }
 .product-detail-panel h1 {
  max-width: 15ch;
  margin: .85rem 0 0;

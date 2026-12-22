@@ -7,12 +7,14 @@ import { enhanceLegacyTabs } from '../lib/viewTransitions.js';
 import * as productSearch from '../lib/productSearch.js';
 import * as imageSearch from '../lib/imageSearch.js';
 import * as productChoices from '../lib/productChoices.js';
+import * as statusCard from '../lib/statusCard.js';
 
 // app.js is a classic script, so it reaches the shared product search, photo
-// search and size/photo choices through window.
+// search, size/photo choices and WhatsApp Status pictures through window.
 window.BuysellSearch = productSearch;
 window.BuysellImageSearch = imageSearch;
 window.BuysellChoices = productChoices;
+window.BuysellStatusCard = statusCard;
 
 let runtimePromise;
 
@@ -79,7 +81,7 @@ export function loadMarketplaceRuntime() {
   if (!runtimePromise) {
     // Version the classic runtime explicitly so an application deploy also
     // refreshes service-worker and notification-route safeguards immediately.
-    const appScriptUrl = import.meta.env.DEV ? `/app.js?t=${Date.now()}` : '/app.js?v=10.73';
+    const appScriptUrl = import.meta.env.DEV ? `/app.js?t=${Date.now()}` : '/app.js?v=10.74';
     runtimePromise = authReady
       .then(() => ensureRuntimeConfig())
       .then(() => loadClassicScript(appScriptUrl))

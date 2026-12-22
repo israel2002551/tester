@@ -3,6 +3,11 @@
   "trailingSlash": false,
   "redirects": [
     {
+      "source": "/ref/:code",
+      "destination": "/?ref=:code",
+      "permanent": false
+    },
+    {
       "source": "/sourcing",
       "destination": "/category/dropship",
       "permanent": true

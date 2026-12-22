@@ -163,7 +163,7 @@ export default function AboutPage() {
           <div className="ab-social" aria-label="Talk to BUYSELL">
             <a href="https://chat.whatsapp.com/LbqLGlmpqwbJqDEmj6FUPW?s=cl&p=a&ilr=1" target="_blank" rel="noopener noreferrer"><i className="fa-brands fa-whatsapp" /> Join our community</a>
             <a href="https://youtube.com/@buysellmarketplacenigeria?si=hz5EL1weqka8ikG1" target="_blank" rel="noopener noreferrer"><i className="fa-brands fa-youtube" /> Watch on YouTube</a>
-            <a href="mailto:support@buysell.ng"><i className="fa-solid fa-envelope" /> support@buysell.ng</a>
+            <a href="mailto:buysellmarketplacenigeria@gmail.com"><i className="fa-solid fa-envelope" /> buysellmarketplacenigeria@gmail.com</a>
           </div>
         </div>
       </section>

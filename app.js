@@ -1995,9 +1995,8 @@ function updateNavForUser() {
  document.getElementById('admin-nav-item')?.classList.remove('hidden');
  }
  // Referral link
- const rc = currentUser.profile?.referral_code || 'ref_' + currentUser.id?.substr(0,8);
  const referralLink = document.getElementById('referral-link');
- if (referralLink) referralLink.value = `${PUBLIC_SITE_URL}/ref/${rc}`;
+ if (referralLink) referralLink.value = myReferralLink();
  updateBuyerSidebarUser();
 }
 
@@ -4902,6 +4901,63 @@ function copyStoreLink() {
  navigator.clipboard.writeText(storeShareUrl(currentUser.id)).then(()=>toast('Store Link Copied!','Share with customers','success'));
 }
 
+// Product links open /product?id=, which api/product-page.js serves with the
+// product's photo and price for link previews.
+function productShareUrl(productId) {
+ const origin = /(^|\.)buysell-marketplace\.com$/.test(window.location.hostname) ? 'https://www.buysell-marketplace.com' : window.location.origin;
+ return `${origin}/product?id=${encodeURIComponent(productId)}`;
+}
+
+// "Post to WhatsApp Status": a ready-made picture of a product or store with
+// its link as the caption (src/lib/statusCard.js, which the React app puts on
+// window.BuysellStatusCard).
+function statusCard() {
+ const card = window.BuysellStatusCard;
+ if (!card) toast('Status picture unavailable', 'Please refresh the page and try again.', 'error');
+ return card;
+}
+
+const withPhoto = rows => (rows || []).filter(row => row?.image_url || (Array.isArray(row?.images) && row.images.length));
+
+function shareProductStatus(product) {
+ if (product?.id) statusCard()?.shareProductStatus(product);
+}
+
+function shareCurrentProductStatus() {
+ shareProductStatus(currentProd);
+}
+
+function shareSellerProductStatus(id) {
+ shareProductStatus(sellerProductRows.find(row => String(row.id) === String(id)));
+}
+
+function shareStorefrontStatus() {
+ const state = storefrontState;
+ if (!state?.sellerId) return;
+ statusCard()?.shareStoreStatus({
+  sellerId: state.sellerId,
+  name: state.label,
+  logoUrl: state.seller?.logo_url || '',
+  productCount: state.rows.length,
+  products: withPhoto(state.rows),
+ });
+}
+
+// The seller's own store, from the dashboard.
+async function shareMyStoreStatus() {
+ const sellerId = sellerStoreId();
+ if (!sellerId || !statusCard()) return;
+ if (sellerProductRowsOwner !== sellerId) await loadSellerProds();
+ const live = sellerProductRows.filter(row => row.status === 'active');
+ statusCard().shareStoreStatus({
+  sellerId,
+  name: sellerStoreContext?.name || getPlatformStoreLabel(currentUser?.profile || {}),
+  logoUrl: sellerStoreContext?.logo || currentUser?.profile?.logo_url || '',
+  productCount: live.length,
+  products: withPhoto(live),
+ });
+}
+
 // ====================================================
 // CART
 // ====================================================
@@ -4991,6 +5047,8 @@ function checkoutBogoPayload() {
   bogo_primary_item_id: bogoCheckoutState.primaryItemId || (cart[0]?.id ? String(cart[0].id) : null),
   bogo_free_item_id: bogoCheckoutState.freeItemId || null,
   delivery_mode: checkoutDeliveryMode(),
+  // The referral link the buyer opened: N500 off a first order (bogo-promo).
+  referral_code: appStorage.getItem('bs_ref') || '',
  };
 }
 
@@ -5564,6 +5622,18 @@ function updateCheckoutTotals() {
    label.appendChild(note);
   }
   note.textContent = calculating ? '' : checkoutDeliveryNote(quoted !== null);
+  // The server's referral discount (already taken off the total), or a hint.
+  let referralNote = document.getElementById('co-referral-note');
+  if (!referralNote) {
+   referralNote = document.createElement('small');
+   referralNote.id = 'co-referral-note';
+   referralNote.className = 'text-xs';
+   referralNote.style.cssText = 'display:block;font-weight:600;color:var(--green)';
+   label.appendChild(referralNote);
+  }
+  const referral = quoted !== null ? bogoCheckoutState.quote?.referral : null;
+  const discount = bogoNumber(referral?.discount_amount, 0);
+  referralNote.textContent = calculating || !referral ? '' : (discount > 0 ? `Includes ${fmtN(discount)} referral discount` : (referral.note || ''));
  }
 }
 
@@ -7076,6 +7146,7 @@ function sellerProductRow(p) {
  <div class="prod-list-actions">
  <button onclick="editProduct(${jsArg(p.id)})" class="btn btn-outline btn-sm"><i class="fa-solid fa-pen"></i></button>
  <button onclick="deleteProduct(${jsArg(p.id)})" class="btn btn-danger btn-sm"><i class="fa-solid fa-trash"></i></button>
+ ${p.status==='active'?`<button onclick="shareSellerProductStatus(${jsArg(p.id)})" class="btn btn-sm" style="background:#dcfce7;color:#15803d" title="Post to WhatsApp Status" aria-label="Post to WhatsApp Status"><i class="fa-brands fa-whatsapp"></i></button>`:''}
  <button onclick="toggleProductStatus(${jsArg(p.id)},${jsArg(p.status)})" class="btn btn-sm" style="background:${p.status==='active'?'#fef9c3':'var(--green-xlt)'};color:${p.status==='active'?'#a16207':'#15803d'}">
  ${p.status==='active'?'Pause':'Activate'}
  </button>
@@ -9452,8 +9523,8 @@ function renderAffiliateSection() {
  <p class="dash-page-sub">Invite sellers, track conversions, and prepare payout-ready referral earnings.</p>
  <div class="referral-box mb-4">
  <div class="flex justify-between items-start gap-3 wrap">
- <div><h3 style="color:#fff;margin-bottom:.28rem">Refer sellers and earn \u20A65,000</h3><p style="color:rgba(255,255,255,.68);font-size:.84rem;max-width:620px">Share your link with business owners. You earn when a referred seller activates their store.</p></div>
- <span class="badge badge-gold">Seller activation reward</span>
+ <div><h3 style="color:#fff;margin-bottom:.28rem">Refer sellers and earn \u20A61,000 each</h3><p style="color:rgba(255,255,255,.68);font-size:.84rem;max-width:620px">Share your link with business owners. You earn \u20A61,000 when a seller you refer has their first order delivered. Shoppers who join with your link get \u20A6500 off their first order.</p></div>
+ <span class="badge badge-gold">First-sale reward</span>
  </div>
  <div class="referral-input-row" style="margin-top:1.25rem">
  <input type="text" id="referral-link" readonly>
@@ -9470,8 +9541,8 @@ function renderAffiliateSection() {
  <div class="affiliate-grid mb-4">
  <div class="stat-card"><div class="stat-value color-green" id="aff-total">\u20A60</div><div class="stat-label">Total Earnings</div></div>
  <div class="stat-card"><div class="stat-value" id="aff-pending">\u20A60</div><div class="stat-label">Pending</div></div>
- <div class="stat-card"><div class="stat-value" id="aff-clicks">0</div><div class="stat-label">Clicks</div></div>
- <div class="stat-card"><div class="stat-value" id="aff-conversions">0</div><div class="stat-label">Conversions</div></div>
+ <div class="stat-card"><div class="stat-value" id="aff-clicks">0</div><div class="stat-label">Sign-ups</div></div>
+ <div class="stat-card"><div class="stat-value" id="aff-conversions">0</div><div class="stat-label">Rewards</div></div>
  </div>
  <div class="dash-two-col mb-4">
  <div class="card card-pad"><h3 class="mb-3">Referral Toolkit</h3><div class="affiliate-tool-list"><button onclick="copyReferralMessage()"><i class="fa-solid fa-copy"></i><span>Copy invite message</span></button><button onclick="downloadReferralQr()"><i class="fa-solid fa-qrcode"></i><span>Open QR code</span></button><button onclick="showDash('advertise')"><i class="fa-solid fa-bullhorn"></i><span>Promote your offer</span></button></div></div>
@@ -9488,7 +9559,7 @@ function renderAffiliateSection() {
 
 function copyRef() {
  const link = document.getElementById('referral-link').value;
- navigator.clipboard.writeText(link).then(()=>toast('Referral Link Copied!','Share to earn \u20A6500 per referral','success'));
+ navigator.clipboard.writeText(link).then(()=>toast('Referral Link Copied!','Earn \u20A61,000 for each seller you refer who makes a sale','success'));
 }
 
 async function __legacyDuplicate_loadFlashSaleProducts_5847() {
@@ -9540,12 +9611,19 @@ async function __legacyDuplicate_loadFlashSaleProducts_5847() {
  }
 }
 
+// The signed-in user's referral link. /ref/<code> redirects to /?ref=<code>
+// (vercel.json), which handleDeepLink remembers until sign-up.
+function myReferralLink() {
+ const rc = currentUser?.profile?.referral_code || 'ref_' + String(currentUser?.id || '').substr(0, 8);
+ return /(^|\.)buysell-marketplace\.com$/.test(window.location.hostname)
+  ? `https://www.buysell-marketplace.com/ref/${encodeURIComponent(rc)}`
+  : `${window.location.origin}/?ref=${encodeURIComponent(rc)}`;
+}
+
 async function loadAffiliateData() {
  if (!currentUser) return;
  ensureGrowthSections();
- const rc = currentUser.profile?.referral_code || 'ref_' + currentUser.id?.substr(0,8);
- const link = `${window.location.origin}${window.location.pathname}?ref=${encodeURIComponent(rc)}`;
- document.getElementById('referral-link').value = link;
+ document.getElementById('referral-link').value = myReferralLink();
  const bankStatus = document.getElementById('aff-bank-status');
  if (bankStatus) bankStatus.textContent = currentUser.profile?.account_number ? `${currentUser.profile.bank_name || 'Bank'} ending ${String(currentUser.profile.account_number).slice(-4)}` : 'Not set';
  let refs = [];
@@ -9555,29 +9633,33 @@ async function loadAffiliateData() {
  .order('created_at', { ascending:false })
  .limit(DASHBOARD_PAGE_SIZE);
  if (!error) refs = data || [];
- const earned = (refs||[]).filter(r=>r.paid).reduce((s,r)=>s+(r.amount||500),0);
- const pending = (refs||[]).filter(r=>!r.paid).reduce((s,r)=>s+(r.amount||5000),0);
- const trackedClicks = Number(appStorage.getItem(`bs_aff_clicks_${currentUser.id}`) || '0');
+ const earned = (refs||[]).filter(r=>r.paid).reduce((s,r)=>s+(Number(r.amount)||0),0);
+ const pending = (refs||[]).filter(r=>!r.paid).reduce((s,r)=>s+(Number(r.amount)||0),0);
  document.getElementById('aff-total').textContent = fmtN(earned);
  document.getElementById('aff-pending').textContent = fmtN(pending);
- document.getElementById('aff-clicks').textContent = Math.max(trackedClicks, (refs||[]).length * 4);
  document.getElementById('aff-conversions').textContent = (refs||[]).length;
+ // People who signed up with this user's link (migration 20261222080000).
+ db.rpc('buysell_my_referral_signups').then(({ data, error: signupError }) => {
+  const el = document.getElementById('aff-clicks');
+  if (el) el.textContent = signupError ? '-' : fmtNum(Number(data) || 0);
+ });
  const tbody = document.getElementById('aff-table-body');
  if (!refs?.length) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:2rem;color:var(--text3)">No earnings yet. Share your referral link!</td></tr>'; return; }
- tbody.innerHTML = refs.map(r=>`<tr><td>${fmtDate(r.created_at)}</td><td>Seller Referral</td><td>${escHtml(r.source || 'Direct Link')}</td><td class="font-bold color-green">${fmtN(r.amount||5000)}</td><td><span class="badge ${r.paid?'badge-green':'badge-gold'}">${r.paid?'Paid':'Pending'}</span></td></tr>`).join('');
+ const referralSource = source => ({ seller_first_sale: "Seller's first sale", seller_activation: 'Seller store activated' })[source] || source || 'Referral link';
+ tbody.innerHTML = refs.map(r=>`<tr><td>${fmtDate(r.created_at)}</td><td>Seller Referral</td><td>${escHtml(referralSource(r.source))}</td><td class="font-bold color-green">${fmtN(Number(r.amount)||0)}</td><td><span class="badge ${r.paid?'badge-green':'badge-gold'}">${r.paid?'Paid':'Pending'}</span></td></tr>`).join('');
 }
 
 function getReferralMessage() {
  const link = document.getElementById('referral-link')?.value || '';
- return `Join BUYSELL Nigeria and open your seller store. Use my referral link: ${link}`;
+ return `Open your seller store on BUYSELL Nigeria, or shop and get \u20A6500 off your first order of \u20A62,000 or more. Use my link: ${link}`;
 }
 
+// Counted shares of the user's own link on this device. The referral page
+// shows real sign-ups instead (buysell_my_referral_signups).
 function bumpAffiliateClick() {
  if (!currentUser) return;
  const key = `bs_aff_clicks_${currentUser.id}`;
  appStorage.setItem(key, String(Number(appStorage.getItem(key) || '0') + 1));
- const el = document.getElementById('aff-clicks');
- if (el) el.textContent = Number(el.textContent || '0') + 1;
 }
 
 function shareReferralLink() {
@@ -11897,7 +11979,7 @@ async function importCsvProducts() {
 // SHARE PRODUCT
 // ====================================================
 function shareProduct(prod) {
- const url = `${window.location.origin}${productDetailPageUrl(prod.id)}`;
+ const url = productShareUrl(prod.id);
  const text = `Check out "${prod.name}" for ${fmtN(prod.price)} on BUYSELL Nigeria!`;
  const imageUrl = prod.images?.[0] || prod.image_url || '';
  shareLinkWithImage({
