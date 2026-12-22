@@ -103,6 +103,10 @@ async function ensureSellerProfile(admin: any, userId: string) {
 }
 
 async function insertProduct(admin: any, payload: Record<string, unknown>) {
+  // The database refuses a live listing at N0 (products_live_needs_price).
+  if (payload.status === "active" && !(Number(payload.price) > 0)) {
+    throw new Error("Set a selling price above ₦0 for this product.")
+  }
   const insertPayload = { ...payload }
 
   for (let attempt = 0; attempt < 20; attempt++) {

@@ -203,11 +203,14 @@ serve(async (req) => {
           })
           .eq('id', target_id)
         if (profileError) throw profileError
-        // Sold-out listings stay paused until the seller restocks them.
+        // Sold-out listings stay paused until the seller restocks them, and
+        // listings without a price until the seller sets one: the database
+        // refuses a live listing at N0, which would fail the whole update.
         const { error: productsError } = await adminClient.from('products')
           .update({ status: 'active' })
           .eq('seller_id', target_id)
           .neq('stock_quantity', 0)
+          .gt('price', 0)
         if (productsError) throw productsError
         await adminClient.from('service_gigs').update({ status: 'active' }).eq('provider_id', target_id)
         break
@@ -219,7 +222,8 @@ serve(async (req) => {
         await adminClient.from('profiles')
           .update({ commission_paid: true, is_suspended: false, trial_end: paidUntil })
           .eq('id', target_id)
-        await adminClient.from('products').update({ status: 'active' }).eq('seller_id', target_id)
+        // Listings without a price stay off: the database refuses them live.
+        await adminClient.from('products').update({ status: 'active' }).eq('seller_id', target_id).gt('price', 0)
         await awardSellerActivationReferral(adminClient, target_id)
         break
       }

@@ -1011,7 +1011,7 @@ async function adminDashboardAction(admin: ReturnType<typeof createClient>, req:
 
     const { data: meta, error: metaError } = await admin
       .from("whatsapp_listing_meta")
-      .select("product_id,sold_at,deleted_at,products(stock_quantity)")
+      .select("product_id,sold_at,deleted_at,products(stock_quantity,price)")
       .eq("product_id", productId)
       .maybeSingle();
     if (metaError) throw new Error("Could not find this WhatsApp listing.");
@@ -1021,6 +1021,10 @@ async function adminDashboardAction(admin: ReturnType<typeof createClient>, req:
     }
 
     const linkedProduct = Array.isArray(meta.products) ? meta.products[0] : meta.products;
+    // The database refuses a live listing at N0 (products_live_needs_price).
+    if (mode === "activate" && !(Number(linkedProduct?.price) > 0)) {
+      return json({ error: "This listing has no price. Set one before activating it." }, 409);
+    }
     const currentStock = Number(linkedProduct?.stock_quantity) || 0;
     const productPatch = mode === "activate"
       ? { status: "active", stock_quantity: Math.max(IMPORTED_STOCK_QUANTITY, currentStock), condition: "new" }

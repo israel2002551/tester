@@ -364,7 +364,7 @@ serve(async (req) => {
     if (!product_id) throw new Error("Product id is required.");
     const { data: product, error: lookupError } = await admin
       .from("products")
-      .select("id,seller_id,status")
+      .select("id,seller_id,status,price")
       .eq("id", product_id)
       .maybeSingle();
     if (lookupError) throw lookupError;
@@ -401,6 +401,10 @@ serve(async (req) => {
 
     if (action === "toggle_status") {
       const next = product.status === "active" ? "paused" : "active";
+      // The database refuses a live listing at N0 (products_live_needs_price).
+      if (next === "active" && !(Number(product.price) > 0)) {
+        throw new Error("Add a price above ₦0 before putting this product live.");
+      }
       const { data: updated, error } = await admin.from("products").update({ status: next }).eq("id", product_id).select("*").single();
       if (error) throw error;
       return json({ product: updated, product_id: updated.id, status: next });
