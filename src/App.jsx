@@ -10,6 +10,7 @@ import LegalPage from './pages/LegalPage.jsx';
 import AboutPage from './pages/AboutPage.jsx';
 import MarketingPage from './pages/MarketingPage.jsx';
 import WhatsAppManagePage from './pages/WhatsAppManagePage.jsx';
+import { cityBySlug, cityCategoryBySlug } from './lib/cities.js';
 
 const categoryRoutes = {
   '/products': 'all',
@@ -75,6 +76,13 @@ export function routeFor(pathname, search = '') {
   if (path === '/terms' || path === '/terms.html') return { type: 'legal', page: 'terms' };
   if (path === '/about' || path === '/about.html') return { type: 'about' };
   if (path === '/marketing' || path === '/marketing.html') return { type: 'marketing' };
+  // City pages: /city/<city> and /city/<city>/<category> (src/lib/cities.js).
+  const cityPath = path.match(/^\/city\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?$/i);
+  if (cityPath) {
+    const city = cityBySlug(cityPath[1]);
+    const category = cityPath[2] ? cityCategoryBySlug(cityPath[2])?.key : 'all';
+    if (city && category) return { type: 'category', category, city };
+  }
   if (categoryRoutes[path]) {
     // `/products?category=...` is the shareable route for seller-defined
     // categories. Known categories still retain their dedicated SEO routes.
@@ -134,7 +142,7 @@ export default function App() {
 
   if (route.type === 'product') return <ProductPage />;
   if (route.type === 'whatsapp-manage') return <WhatsAppManagePage />;
-  if (route.type === 'category') return <CategoryPage category={route.category} />;
+  if (route.type === 'category') return <CategoryPage category={route.category} city={route.city || null} />;
   if (route.type === 'legal') return <LegalPage page={route.page} />;
   if (route.type === 'about') return <AboutPage />;
   return <MarketingPage />;

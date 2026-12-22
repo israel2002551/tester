@@ -187,6 +187,18 @@
       "destination": "/api/store-page?id=:id"
     },
     {
+      "source": "/city/:city",
+      "destination": "/api/city-page?city=:city"
+    },
+    {
+      "source": "/city/:city/:category",
+      "destination": "/api/city-page?city=:city&category=:category"
+    },
+    {
+      "source": "/sitemap-cities.xml",
+      "destination": "/api/sitemap-cities"
+    },
+    {
       "source": "/manage",
       "destination": "/index.html"
     },

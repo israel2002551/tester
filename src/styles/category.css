@@ -173,6 +173,12 @@ html body.category-page .cx .category-nav a:hover { transform: translateY(-2px);
 html body.category-page .cx .category-nav a.active { background: var(--cx-ink); border-color: var(--cx-ink); color: #fff; }
 html body.category-page .cx .category-nav a.active i { color: var(--cx-gold); }
 html body.category-page .cx .category-nav a.active small { background: rgba(244, 180, 0, 0.2); color: var(--cx-gold-2); }
+/* "Shop by city" row under the category buttons (city pages, src/lib/cities.js). */
+html body.category-page .cx .cx-city-nav { margin-top: -4px; align-items: center; }
+html body.category-page .cx .cx-city-nav-label {
+  flex: 0 0 auto; color: var(--cx-muted); font-size: 0.78rem; font-weight: 700;
+  letter-spacing: 0.02em; text-transform: uppercase; padding-right: 2px;
+}
 
 /* ---------- Search and sort: stays at the top while scrolling ---------- */
 html body.category-page .cx .cx-toolbar {

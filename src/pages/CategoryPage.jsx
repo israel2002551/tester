@@ -8,6 +8,9 @@ import Pagination from '../components/Pagination.jsx';
 import { CategoryProductCard, UpcomingProductCard } from '../components/CategoryProductCard.jsx';
 import { createSupabaseClient } from '../lib/browserConfig.js';
 import { cardImage, categoryConfig, categoryImages, categoryLinks, categoryProductColumns, upcomingColumns } from '../lib/categoryData.js';
+import { matchesCategory, normalizeCategory } from '../lib/categoryMatch.js';
+import { CITY_CATEGORIES, citiesWithPages, cityLocationFilter, cityPageCopy, cityPagePath, rowsInCity } from '../lib/cities.js';
+import { setPageMeta } from '../lib/seo.js';
 import { money } from '../lib/format.js';
 import { prepareSearch, searchProducts } from '../lib/productSearch.js';
 import { describePhoto, photoSearchQuery, preparePhoto } from '../lib/imageSearch.js';
@@ -37,10 +40,6 @@ function sortItems(items, sort, isUpcoming) {
   return sorted;
 }
 
-function normalizeCategory(value = '') {
-  return String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
-}
-
 function categoryTitle(category = '') {
   return normalizeCategory(category)
     .replace(/[-_]+/g, ' ')
@@ -57,37 +56,11 @@ function customCategoryConfig(category) {
   };
 }
 
-function matchesCategory(product, category) {
-  const target = normalizeCategory(category);
-  if (target === 'all' || target === 'trending') return true;
-  // Men and Women list products made for them, and unisex ones on both.
-  if (target === 'men' || target === 'women') {
-    const audience = normalizeCategory(product.audience);
-    return audience === target || audience === 'unisex';
-  }
-  const value = normalizeCategory(product.category);
-  const matchingTerms = {
-    phones: ['phone', 'mobile', 'tablet', 'gadget', 'accessor'],
-    electronics: ['electronics', 'electronic', 'laptop', 'computer', 'audio', 'television', 'tv', 'tech'],
-    fashion: ['fashion', 'clothing', 'apparel', 'shoe', 'bag', 'watch'],
-    home: ['home', 'furniture', 'kitchen', 'appliance', 'decor'],
-    beauty: ['beauty', 'skincare', 'cosmetic', 'fragrance', 'perfume', 'personal care'],
-    sports: ['sport', 'fitness', 'gym', 'activewear', 'outdoor'],
-    // Not "arts" or "art" as a word part: "auto parts" and "party" contain them.
-    arts: ['craft', 'handmade', 'artwork', 'painting'],
-    dropship: ['dropship', '1688', 'sourcing'],
-  };
-  if (matchingTerms[target]) {
-    return value === target || matchingTerms[target].some(term => value === term || value.includes(term));
-  }
-  // Seller-defined categories should stay separate rather than being mixed into
-  // an unrelated built-in category.
-  return value === target;
-}
-
 // Returns the category's rows and the whole active catalogue (used for the
-// per-category counts on the category buttons).
-async function fetchCategoryRows(db, category) {
+// per-category counts on the category buttons). On a city page the
+// "catalogue" is the city's products only, fetched with the city's location
+// filter rather than the whole catalogue.
+async function fetchCategoryRows(db, category, city = null) {
   let lastError = null;
   let catalogue = null;
   for (const columns of categoryColumnFallbacks) {
@@ -99,10 +72,12 @@ async function fetchCategoryRows(db, category) {
       let hadError = false;
 
       while (hasMore) {
-        const query = db
+        let query = db
           .from('products')
           .select(columns)
-          .eq('status', status)
+          .eq('status', status);
+        if (city) query = query.or(cityLocationFilter(city));
+        query = query
           .order('created_at', { ascending: false })
           .range(batchStart, batchStart + BATCH_SIZE - 1);
         const { data, error } = await query;
@@ -121,20 +96,22 @@ async function fetchCategoryRows(db, category) {
       }
 
       if (hadError) continue;
+      if (city) allRows = rowsInCity(allRows, city);
       if (!catalogue) catalogue = allRows;
 
       const rows = allRows.filter(product => matchesCategory(product, category));
-      if (rows.length || category === 'all' || category === 'trending') return { rows, allRows: catalogue };
+      if (rows.length || city || category === 'all' || category === 'trending') return { rows, allRows: catalogue };
     }
   }
   if (lastError && !catalogue) throw lastError;
   return { rows: [], allRows: catalogue || [] };
 }
 
-export default function CategoryPage({ category = 'all' }) {
+// `city` (from src/lib/cities.js) makes this a city page: /city/<city>[/<category>].
+export default function CategoryPage({ category = 'all', city = null }) {
   const normalizedCategory = normalizeCategory(category) || 'all';
-  const isCustomCategory = !categoryConfig[normalizedCategory];
-  const config = categoryConfig[normalizedCategory] || customCategoryConfig(normalizedCategory);
+  const isCustomCategory = !city && !categoryConfig[normalizedCategory];
+  const baseConfig = categoryConfig[normalizedCategory] || customCategoryConfig(normalizedCategory);
   const isUpcoming = normalizedCategory === 'upcoming';
   const [items, setItems] = useState([]);
   const [search, setSearch] = useState(() => new URLSearchParams(window.location.search).get('q') || '');
@@ -155,11 +132,36 @@ export default function CategoryPage({ category = 'all' }) {
   const [photo, setPhoto] = useState(null);
   const photoInputRef = useRef(null);
 
+  // A city page's heading and hero line come from its products (cities.js),
+  // the same words api/city-page.js puts in the page for Google.
+  const cityCopy = useMemo(
+    () => (city ? cityPageCopy(city, normalizedCategory, items, allRows) : null),
+    [city, normalizedCategory, items, allRows],
+  );
+  const config = cityCopy ? {
+    ...baseConfig,
+    title: cityCopy.heading,
+    subtitle: cityCopy.subtitle,
+    icon: normalizedCategory === 'all' ? 'fa-location-dot' : baseConfig.icon,
+    searchPlaceholder: `Search ${city.name} listings...`,
+  } : baseConfig;
+
   useEffect(() => {
     document.body.className = 'category-page';
     document.body.dataset.category = normalizedCategory;
-    document.title = `${config.title} - BUYSELL Nigeria`;
-  }, [normalizedCategory, config.title]);
+    document.title = city ? `${config.title} | BUYSELL Nigeria` : `${config.title} - BUYSELL Nigeria`;
+  }, [normalizedCategory, config.title, city]);
+
+  // A city page's description, and noindex while it has too few listings for
+  // Google (cities.js). Its canonical link comes from routeSeo (App.jsx).
+  useEffect(() => {
+    if (!cityCopy || status !== 'ready') return undefined;
+    return setPageMeta({
+      title: cityCopy.title,
+      description: cityCopy.description,
+      robots: cityCopy.indexable ? undefined : 'noindex, follow',
+    });
+  }, [cityCopy, status]);
 
   useEffect(() => {
     setPage(1);
@@ -181,7 +183,7 @@ export default function CategoryPage({ category = 'all' }) {
           }
           return;
         } else {
-          const { rows: data, allRows: catalogue } = await fetchCategoryRows(db, normalizedCategory);
+          const { rows: data, allRows: catalogue } = await fetchCategoryRows(db, normalizedCategory, city);
           if (!cancelled) setAllRows(catalogue);
           const rows = normalizedCategory === 'trending'
             ? [...(data || [])].sort((a, b) => {
@@ -203,7 +205,7 @@ export default function CategoryPage({ category = 'all' }) {
     }
     loadProducts();
     return () => { cancelled = true; };
-  }, [normalizedCategory, isUpcoming]);
+  }, [normalizedCategory, isUpcoming, city]);
 
   useEffect(() => {
     if (isUpcoming && (sort === 'price-asc' || sort === 'price-desc')) {
@@ -304,6 +306,15 @@ export default function CategoryPage({ category = 'all' }) {
     return items.filter(hasPicture).slice(0, 3).map(item => ({ id: item.id, src: cardImage(item, 520) }));
   }, [items, isUpcoming]);
 
+  // "Shop by city" links: the cities with enough listings in this category for
+  // a page of their own (cities.js). A city page links back to all of Nigeria.
+  const isCityCategory = normalizedCategory === 'all' || CITY_CATEGORIES.some(item => item.key === normalizedCategory);
+  const cityLinks = useMemo(
+    () => (!city && isCityCategory && !isUpcoming ? citiesWithPages(allRows, normalizedCategory) : []),
+    [city, isCityCategory, isUpcoming, allRows, normalizedCategory],
+  );
+  const nationwideHref = (categoryLinks.find(([, , key]) => key === normalizedCategory) || categoryLinks[0])[1];
+
   const sortOptions = [
     ...(isSearching ? [['relevance', 'Best match']] : []),
     ['newest', 'Newest'],
@@ -320,13 +331,25 @@ export default function CategoryPage({ category = 'all' }) {
             <nav className="cx-crumbs" aria-label="Breadcrumb">
               <a href="/?view=shop">Marketplace</a>
               <i className="fa-solid fa-chevron-right" aria-hidden="true" />
-              <a href="/products">Categories</a>
-              {normalizedCategory !== 'all' ? (
+              {city ? (
+                normalizedCategory === 'all' ? <span aria-current="page">{city.name}</span> : (
+                  <>
+                    <a href={cityPagePath(city)}>{city.name}</a>
+                    <i className="fa-solid fa-chevron-right" aria-hidden="true" />
+                    <span aria-current="page">{baseConfig.title}</span>
+                  </>
+                )
+              ) : (
                 <>
-                  <i className="fa-solid fa-chevron-right" aria-hidden="true" />
-                  <span aria-current="page">{config.title}</span>
+                  <a href="/products">Categories</a>
+                  {normalizedCategory !== 'all' ? (
+                    <>
+                      <i className="fa-solid fa-chevron-right" aria-hidden="true" />
+                      <span aria-current="page">{config.title}</span>
+                    </>
+                  ) : null}
                 </>
-              ) : null}
+              )}
             </nav>
             <span className="cx-live">
               <span className="cx-live-dot" aria-hidden="true" />
@@ -354,7 +377,27 @@ export default function CategoryPage({ category = 'all' }) {
           </div>
         </section>
 
-        <CategoryNav active={normalizedCategory} customLabel={isCustomCategory ? config.title : ''} counts={counts} />
+        <CategoryNav active={normalizedCategory} customLabel={isCustomCategory ? config.title : ''} counts={counts} city={city} />
+
+        {city || cityLinks.length ? (
+          <nav className="category-nav cx-city-nav" aria-label="Shop by city">
+            <span className="cx-city-nav-label">{city ? 'Area' : 'Shop by city'}</span>
+            {city ? (
+              <>
+                <a href={nationwideHref}><i className="fa-solid fa-earth-africa" aria-hidden="true" /><span>All of Nigeria</span></a>
+                <a href={cityPagePath(city, normalizedCategory)} className="active" aria-current="page">
+                  <i className="fa-solid fa-location-dot" aria-hidden="true" /><span>{city.name}</span>
+                </a>
+              </>
+            ) : cityLinks.map(({ city: place, count }) => (
+              <a href={cityPagePath(place, normalizedCategory)} key={place.slug}>
+                <i className="fa-solid fa-location-dot" aria-hidden="true" />
+                <span>{place.name}</span>
+                <small>{count.toLocaleString('en-NG')}</small>
+              </a>
+            ))}
+          </nav>
+        ) : null}
 
         <section className="category-toolbar cx-toolbar" aria-label="Browse and filter products">
           <label className={`category-search-field${isUpcoming ? '' : ' category-search-field--photo'}`}>
