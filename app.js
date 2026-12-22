@@ -8729,9 +8729,13 @@ function sync1688PriceFields(product = {}) {
  const sellInput = document.getElementById('ds-1688-sell-price');
  const calcPrice = document.getElementById('ds-calc-price');
  if (sellInput?.value && calcPrice) calcPrice.value = sellInput.value;
- const cny = String(product.price || '').match(/(\d+(?:\.\d+)?)/)?.[1];
+ // 1688 prices are in yuan: convert with the seller's own "Yuan to ₦ rate",
+ // and leave any other price (already naira, or unknown) alone.
+ const priceText = String(product.price || '');
+ const cny = /CNY|RMB|¥|yuan/i.test(priceText) ? priceText.replace(/,/g, '').match(/(\d+(?:\.\d+)?)/)?.[1] : '';
+ const yuanRate = parseFloat(document.getElementById('ds-calc-yuan-rate')?.value) || 0;
  const calcCost = document.getElementById('ds-calc-cost');
- if (cny && calcCost) calcCost.value = Math.round(Number(cny) * 230);
+ if (cny && yuanRate > 0 && calcCost) calcCost.value = Math.round(Number(cny) * yuanRate);
  updateDropshipCalculator();
 }
 
@@ -8951,7 +8955,9 @@ async function publish1688Product(event) {
  if (!price || price < 100) { toast('Add Seller Price', 'Enter your base seller price before publishing.', 'warn'); return; }
  const productData = {
   name: extracted1688Product.title,
-  description: `${extracted1688Product.note || ''}\n\n1688 source: ${extracted1688Product.url}\nSupplier: ${extracted1688Product.supplier}\nMOQ: ${extracted1688Product.moq}\nBUYSELL sourcing and delivery team handles confirmation, collection, shipping updates, and tracking.`,
+  // Buyers read the description, so the 1688 link and supplier name stay out
+  // of it; they are saved privately with the listing (source_1688 below).
+  description: `${extracted1688Product.note || ''}\n\nMOQ: ${extracted1688Product.moq}\nBUYSELL sourcing and delivery team handles confirmation, collection, shipping updates, and tracking.`,
   price,
   original_price: price,
   shipping_fee: Number(document.getElementById('ds-calc-ship')?.value || 0),
@@ -8967,7 +8973,14 @@ async function publish1688Product(event) {
  };
  try {
   if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-dark"></span> Publishing...'; }
-  await callEdge('manage-product', { action: 'create', data: productData });
+  const sourceUrl = String(extracted1688Product.url || '').trim();
+  const source_1688 = /^https?:\/\//i.test(sourceUrl) ? {
+   url: sourceUrl,
+   supplier_name: extracted1688Product.supplier || '',
+   supplier_cost: Number(document.getElementById('ds-calc-cost')?.value || 0),
+   shipping_cost: productData.shipping_cost
+  } : undefined;
+  await callEdge('manage-product', { action: 'create', data: productData, source_1688 });
    toast('1688 Listing Published', `Buyers see ${fmtN(buyerFacingPriceForSellerPrice(price))}, including BUYSELL's ${commissionPercentForSellerPrice(price)}% commission.`, 'success');
   loadDropshipData();
   loadSellerProds();

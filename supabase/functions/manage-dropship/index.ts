@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import * as cheerio from "npm:cheerio@1.0.0-rc.12"
+import { currencyOf } from "./currency.ts"
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -281,6 +282,7 @@ serve(async (req) => {
 
       // --- ADVANCED DYNAMIC PRICE EXTRACTION MATRIX ---
       let extractedPrice = 0;
+      let priceSourceText = "";
 
       // Rule Module 1: Scan explicit OpenGraph meta definitions
       const metaPrice = $('meta[property="product:price:amount"]').attr('content') || 
@@ -302,6 +304,7 @@ serve(async (req) => {
 
         const priceText = $(priceSelectors).first().text().trim();
         if (priceText) {
+          priceSourceText = priceText;
           const cleanedPrice = priceText.replace(/[^\d.]/g, '');
           extractedPrice = positiveNumber(cleanedPrice);
         }
@@ -317,6 +320,7 @@ serve(async (req) => {
                                content.match(/"activityValue"\s*:\s*\{\s*"value"\s*:\s*([\d.]+)/) ||
                                content.match(/"minPrice"\s*:\s*([\d.]+)/);
             if (priceMatch && priceMatch[1]) {
+              priceSourceText = priceMatch[1];
               extractedPrice = positiveNumber(priceMatch[1].replace(/[^\d.]/g, ''));
             }
           }
@@ -393,8 +397,16 @@ const supplierKeyStr = url.includes("aliexpress") ? "aliexpress" :
                        url.includes("temu") ? "temu" : 
                        url.includes("amazon") ? "amazon" : "global"
 
-      // Apply default markup margin to the extracted supplier base cost
-      const baselineCost = extractedPrice;
+      // The scraper browses as a US visitor, so the supplier price is usually
+      // in dollars. Only a naira price is used as naira; otherwise the draft
+      // gets no price and the seller sets one (a listing can't go live at N0).
+      const supplierCurrency = currencyOf(
+        $('meta[property="product:price:currency"]').attr('content') ||
+          $('meta[property="og:price:currency"]').attr('content'),
+        priceSourceText,
+        html.match(/"currencyCode"\s*:\s*"([A-Za-z]{3})"/)?.[1],
+      )
+      const baselineCost = supplierCurrency === "NGN" ? extractedPrice : 0;
       const calculatedRetailPrice = baselineCost > 0 ? Math.round(baselineCost * 1.6) : 0;
 
       const supplierNameStr = ({ aliexpress: "AliExpress", temu: "Temu", amazon: "Amazon" } as Record<string, string>)[supplierKeyStr] || "Global Supplier"
@@ -406,8 +418,8 @@ const supplierKeyStr = url.includes("aliexpress") ? "aliexpress" :
       const productPayload = {
         name: title,
         description: `Ships from an international supplier. Delivery estimate: ${deliveryEstimate}.`,
-        price: calculatedRetailPrice || baselineCost,
-        original_price: calculatedRetailPrice || baselineCost,
+        price: calculatedRetailPrice,
+        original_price: calculatedRetailPrice,
         category: "dropship",
         condition: "new",
         location: "International",
@@ -435,6 +447,7 @@ const supplierKeyStr = url.includes("aliexpress") ? "aliexpress" :
           catalog_id: null,
           supplier_key: supplierKeyStr,
           supplier_name: supplierNameStr,
+          // Naira only: a foreign price is not saved as if it were naira.
           supplier_cost: baselineCost,
           shipping_cost: 0,
           suggested_price: positiveNumber(productPayload.price),
@@ -453,6 +466,9 @@ const supplierKeyStr = url.includes("aliexpress") ? "aliexpress" :
         success: true, 
         product_id: product.id, 
         name: title,
+        supplier_price: extractedPrice,
+        supplier_currency: supplierCurrency || null,
+        needs_price: !(calculatedRetailPrice > 0),
         images_found: allImages.length,
         videos_found: allVideos.length
       })

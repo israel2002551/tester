@@ -235,6 +235,35 @@ async function createProducts(
   return products;
 }
 
+// A 1688 listing's supplier link and cost stay out of the public product (anyone
+// can read the products table). They go in dropship_imports, which only the
+// store owner and admins can read; the seller's dropship table shows the link.
+async function record1688Source(
+  admin: ReturnType<typeof createClient>,
+  sellerId: string,
+  product: Record<string, unknown>,
+  source: Record<string, unknown>,
+) {
+  const url = String(source.url ?? "").trim();
+  if (!/^https?:\/\//i.test(url)) throw new Error("The 1688 link must start with http:// or https://.");
+  const naira = (value: unknown) => {
+    const amount = Number(value);
+    return Number.isFinite(amount) && amount > 0 ? Math.round(amount) : 0;
+  };
+  const { error } = await admin.from("dropship_imports").insert({
+    seller_id: sellerId,
+    product_id: String(product.id),
+    supplier_key: "1688",
+    supplier_name: String(source.supplier_name ?? "").trim().slice(0, 200) || "1688 supplier",
+    supplier_cost: naira(source.supplier_cost),
+    shipping_cost: naira(source.shipping_cost),
+    suggested_price: naira(product.price),
+    status: "listed",
+    source_url: url.slice(0, 1000),
+  });
+  if (error) throw new Error(error.message || "Could not save the 1688 link.");
+}
+
 async function productForSeller(
   admin: ReturnType<typeof createClient>,
   productId: string,
@@ -336,7 +365,7 @@ serve(async (req) => {
 
     const { user, userClient } = await getAuthedUser(req, supabaseUrl, anonKey);
     const admin = createClient(supabaseUrl, serviceRoleKey);
-    const { action, product_id, data = {}, products = [], store_id } = await req.json();
+    const { action, product_id, data = {}, products = [], store_id, source_1688 } = await req.json();
     // Team members send the store they work on; everyone else works on their own.
     const access = await storeAccess(userClient, user.id, store_id);
     if (action === "flash_sale") requireStoreRole(access, ["store_manager", "full_admin"], "run flash sales");
@@ -346,6 +375,16 @@ serve(async (req) => {
 
     if (action === "create") {
       const [product] = await createProducts(admin, [data], storeId, user.id);
+      if (source_1688 && typeof source_1688 === "object") {
+        try {
+          await record1688Source(admin, storeId, product, source_1688 as Record<string, unknown>);
+        } catch (error) {
+          // Without this record the 1688 link would be lost: remove the new
+          // listing and let the seller publish again.
+          await admin.from("products").delete().eq("id", String(product.id));
+          throw error;
+        }
+      }
       return json({ product, product_id: product.id });
     }
 
