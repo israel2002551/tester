@@ -129,22 +129,25 @@ async function insertImport(admin: any, payload: Record<string, unknown>) {
     if (!error) return
 
     const column = missingColumn(error)
-    if (!column || !(column in insertPayload)) throw error
+    // source_url is the only copy of the supplier link: fail rather than drop it.
+    if (!column || !(column in insertPayload) || column === "source_url") throw error
     delete insertPayload[column]
   }
 
   throw new Error("Could not record dropship import with the available columns")
 }
 
+// Anyone can read the products table, so the supplier's cost and link never go
+// on the product (its name, description or columns). They are kept in
+// dropship_imports, which only the seller and admins can read.
 function catalogToProductPayload(item: any, sellerId: string, overrides: any = {}) {
   const price = positiveNumber(overrides.price, positiveNumber(item.suggested_price))
-  const supplierCost = positiveNumber(item.supplier_cost)
   const shippingCost = positiveNumber(item.shipping_cost)
   const delivery = item.delivery_estimate || "International shipping"
 
   return {
     name: String(overrides.name || item.name || "Dropship Product").trim(),
-    description: `${overrides.description || item.description || `Imported from ${item.supplier_name}.`} Supplier cost estimate: ₦${Math.round(supplierCost).toLocaleString("en-NG")}. Delivery estimate: ${delivery}.`,
+    description: `${overrides.description || item.description || "Ships from an international supplier."} Delivery estimate: ${delivery}.`,
     price,
     original_price: price,
     category: "dropship",
@@ -161,7 +164,6 @@ function catalogToProductPayload(item: any, sellerId: string, overrides: any = {
     dropship_supplier_key: item.supplier_key || "global",
     dropship_supplier_name: item.supplier_name || "Global Supplier",
     dropship_catalog_id: item.id || null,
-    dropship_supplier_cost: supplierCost,
     dropship_shipping_cost: shippingCost,
     dropship_delivery_estimate: delivery,
   }
@@ -395,10 +397,16 @@ const supplierKeyStr = url.includes("aliexpress") ? "aliexpress" :
       const baselineCost = extractedPrice;
       const calculatedRetailPrice = baselineCost > 0 ? Math.round(baselineCost * 1.6) : 0;
 
+      const supplierNameStr = ({ aliexpress: "AliExpress", temu: "Temu", amazon: "Amazon" } as Record<string, string>)[supplierKeyStr] || "Global Supplier"
+      const deliveryEstimate = "International shipping"
+
+      // No supplier name, link or cost here: buyers read the description and
+      // could buy from the supplier directly. The link is kept in
+      // dropship_imports below.
       const productPayload = {
         name: title,
-        description: `Imported directly from ${supplierNames[supplierKeyStr] || "Supplier"}. URL: ${url}`,
-        price: calculatedRetailPrice || baselineCost, 
+        description: `Ships from an international supplier. Delivery estimate: ${deliveryEstimate}.`,
+        price: calculatedRetailPrice || baselineCost,
         original_price: calculatedRetailPrice || baselineCost,
         category: "dropship",
         condition: "new",
@@ -414,14 +422,34 @@ const supplierKeyStr = url.includes("aliexpress") ? "aliexpress" :
         is_dropship: true,
         dropship_supplier_key: supplierKeyStr,
         dropship_supplier_name: supplierNames[supplierKeyStr] || "Global Supplier",
-        dropship_supplier_cost: baselineCost,
         dropship_shipping_cost: 0,
-        dropship_delivery_estimate: "International shipping",
+        dropship_delivery_estimate: deliveryEstimate,
       }
 
       const product = await insertProduct(admin, productPayload)
 
-      return json({ 
+      try {
+        await insertImport(admin, {
+          seller_id: user.id,
+          product_id: product.id,
+          catalog_id: null,
+          supplier_key: supplierKeyStr,
+          supplier_name: supplierNameStr,
+          supplier_cost: baselineCost,
+          shipping_cost: 0,
+          suggested_price: positiveNumber(productPayload.price),
+          delivery_estimate: deliveryEstimate,
+          status: "listed",
+          source_url: url,
+        })
+      } catch (error) {
+        // Without the import record the seller would lose the supplier link,
+        // so take the draft back out and let them try again.
+        await admin.from("products").delete().eq("id", product.id)
+        throw error
+      }
+
+      return json({
         success: true, 
         product_id: product.id, 
         name: title,

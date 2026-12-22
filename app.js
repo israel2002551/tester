@@ -9308,7 +9308,17 @@ async function loadDropshipData() {
   tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:2rem;color:var(--text3)">No 1688 listings yet</td></tr>';
   return;
  }
- tbody.innerHTML = dropshipProducts.map(p => `<tr><td><div class="flex items-center gap-2"><img src="${escAttr(p.image_url || 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=120')}" alt="" style="width:42px;height:42px;border-radius:8px;object-fit:cover"><div><div class="font-600 text-sm">${escHtml(p.name)}</div><div class="text-xs color-text3">BUYSELL 1688 sourcing - ${fmtDate(p.created_at)}</div></div></div></td><td class="font-bold color-green">${fmtN(p.price)}</td><td>${p.stock_quantity ?? 'N/A'}</td><td><span class="badge ${p.status === 'active' ? 'badge-green' : 'badge-gold'}">${escHtml(p.status || 'draft')}</span></td><td><button class="btn btn-outline btn-sm" onclick="editProduct(${jsArg(p.id)})"><i class="fa-solid fa-pen"></i> Edit</button></td></tr>`).join('');
+ // Supplier links are kept out of the public listing; only the seller (and
+ // admins) can read them in dropship_imports.
+ const supplierLinks = {};
+ const { data: imports } = await db.from('dropship_imports')
+ .select('product_id,source_url')
+ .eq('seller_id', currentUser.id)
+ .in('product_id', dropshipProducts.map(p => p.id));
+ (imports || []).forEach(row => {
+  if (row.product_id && /^https?:\/\//i.test(row.source_url || '')) supplierLinks[row.product_id] = row.source_url;
+ });
+ tbody.innerHTML = dropshipProducts.map(p => `<tr><td><div class="flex items-center gap-2"><img src="${escAttr(p.image_url || 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=120')}" alt="" style="width:42px;height:42px;border-radius:8px;object-fit:cover"><div><div class="font-600 text-sm">${escHtml(p.name)}</div><div class="text-xs color-text3">BUYSELL 1688 sourcing - ${fmtDate(p.created_at)}</div></div></div></td><td class="font-bold color-green">${fmtN(p.price)}</td><td>${p.stock_quantity ?? 'N/A'}</td><td><span class="badge ${p.status === 'active' ? 'badge-green' : 'badge-gold'}">${escHtml(p.status || 'draft')}</span></td><td><button class="btn btn-outline btn-sm" onclick="editProduct(${jsArg(p.id)})"><i class="fa-solid fa-pen"></i> Edit</button>${supplierLinks[p.id] ? ` <a class="btn btn-outline btn-sm" href="${escAttr(supplierLinks[p.id])}" target="_blank" rel="noopener noreferrer" title="Only you can see this link"><i class="fa-solid fa-link"></i> Supplier link</a>` : ''}</td></tr>`).join('');
 }
 
 function rowText(row = {}) {
