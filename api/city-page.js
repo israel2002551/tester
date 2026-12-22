@@ -19,15 +19,22 @@ import {
 import { productSearchImages } from '../src/lib/productData.js';
 import { SITE_URL } from '../src/lib/seo.js';
 import {
-  CACHE_FOUND, CACHE_SHORT, ORIGINAL_TITLE, SOCIAL_CARD, canonicalTag, escapeHtml, loadShell, meta, missingHeadTags,
+  CACHE_SHORT, ORIGINAL_TITLE, SOCIAL_CARD, canonicalTag, escapeHtml, loadShell, meta, missingHeadTags,
   pageWithTags, redirect, send, shellOrigin, supabaseEnv, supabaseGet, titleTag,
 } from './_lib/pageTags.js';
 
 const SHELL_PATH = '/products';
-const COLUMNS = 'id,name,price,location,category,audience,image_url,images,videos,video_url,created_at';
+// Every product in the city is fetched to count its categories, so only the
+// columns that takes; photos are fetched for the listings the page shows.
+const COLUMNS = 'id,name,price,location,category,audience,created_at';
+const PICTURE_COLUMNS = 'id,image_url,images,videos,video_url';
 const LIST_LIMIT = 48;
 const PAGE_SIZE = 1000;
 const MAX_ROWS = 10000;
+// A city page's server copy is for crawlers and link previews; the app
+// redraws it with live listings. An hour on Vercel's CDN keeps the
+// Supabase reads (thousands of rows for Benin City) rare.
+const CACHE_CITY = 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400';
 
 const naira = value => `₦${Math.round(Number(value) || 0).toLocaleString('en-NG')}`;
 
@@ -59,6 +66,15 @@ export async function loadCityRows(supabaseUrl, anonKey, city) {
     if (batch.length < PAGE_SIZE) break;
   }
   return rowsInCity(rows, city);
+}
+
+/** `rows` with their photo columns, fetched for those rows only. */
+export async function withPictures(supabaseUrl, anonKey, rows) {
+  if (!rows.length) return rows;
+  const query = new URLSearchParams({ select: PICTURE_COLUMNS, id: `in.(${rows.map(row => row.id).join(',')})` });
+  const pictures = await (await supabaseGet(supabaseUrl, anonKey, `products?${query}`)).json();
+  const byId = new Map(pictures.map(row => [row.id, row]));
+  return rows.map(row => ({ ...row, ...byId.get(row.id) }));
 }
 
 function breadcrumb(city, category) {
@@ -186,14 +202,18 @@ export default async function handler(req, res) {
 
   try {
     const cityRows = await loadCityRows(supabaseUrl, anonKey, city);
-    const rows = category ? cityRows.filter(row => matchesCategory(row, category.key)) : cityRows;
-    if (!rows.length) {
+    const allRows = category ? cityRows.filter(row => matchesCategory(row, category.key)) : cityRows;
+    if (!allRows.length) {
       missing(`No listings in ${city.name} yet | BUYSELL Nigeria`);
       return;
     }
+    // Only the first LIST_LIMIT rows are drawn, and the share picture is the
+    // newest of them with a photo.
+    const shown = await withPictures(supabaseUrl, anonKey, allRows.slice(0, LIST_LIMIT));
+    const rows = [...shown, ...allRows.slice(LIST_LIMIT)];
     const { copy, tags } = cityHeadTags(city, category, rows, cityRows);
     const html = withBody(pageWithTags(shell, tags, { noindex: !copy.indexable }), cityBodyHtml(city, category, rows, cityRows, copy));
-    send(res, 200, html, CACHE_FOUND);
+    send(res, 200, html, CACHE_CITY);
   } catch (error) {
     // Supabase is down or slow: the app still draws the page for shoppers.
     console.error('City page failed:', error);

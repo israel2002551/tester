@@ -138,7 +138,7 @@ function SingleListing({ productId, token }) {
                   <option value="new">New</option><option value="used-like-new">Foreign used / like new</option><option value="used-good">Used</option>
                 </select>
               </label>
-              <label className="wa-manage-form__wide">Location<input name="location" value={form.location || ''} maxLength="100" onChange={updateForm} disabled={busy || closed} placeholder="e.g. Yaba, Lagos" /></label>
+              <label className="wa-manage-form__wide">Location<input name="location" value={form.location || ''} maxLength="100" onChange={updateForm} disabled={busy || closed} placeholder="e.g. Ugbowo, Benin City" /></label>
               <label className="wa-manage-form__wide">Description<textarea name="description" value={form.description || ''} maxLength="2000" rows="6" onChange={updateForm} disabled={busy || closed} /></label>
               {!closed ? <button className="btn btn-primary wa-manage-save" disabled={busy} type="submit">{busy ? 'Saving…' : 'Save changes'}</button> : null}
             </form>

@@ -278,7 +278,7 @@ function CatalogItem({ item, token, onClose, onChange }) {
               {listingCategoryOptions(form.category).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </label>
-          <label className="wa-manage-form__wide">Location<input name="location" value={form.location} maxLength="100" onChange={update} disabled={busy || closed} placeholder="e.g. Yaba, Lagos" /></label>
+          <label className="wa-manage-form__wide">Location<input name="location" value={form.location} maxLength="100" onChange={update} disabled={busy || closed} placeholder="e.g. Ugbowo, Benin City" /></label>
           <label className="wa-manage-form__wide">Description<textarea name="description" value={form.description} maxLength="2000" rows="5" onChange={update} disabled={busy || closed} /></label>
           {!closed ? <button className="btn btn-primary wa-manage-save" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button> : null}
         </form>

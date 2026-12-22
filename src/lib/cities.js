@@ -9,67 +9,14 @@
 // server function (api/city-page.js) and the sitemap (api/sitemap-cities.js).
 import { categoryConfig, categoryLinks } from './categoryData.js';
 import { matchesCategory } from './categoryMatch.js';
+// The cities and the words that place a location in one are shared with the
+// WhatsApp importer, which gives each imported listing a location from them.
+import { CITIES, cityBySlug, cityForLocation } from '../../supabase/functions/_shared/places.js';
+
+export { CITIES, cityBySlug, cityForLocation };
 
 export const CITY_PAGE_MIN_PRODUCTS = 20;
 export const CITY_CATEGORY_PAGE_MIN_PRODUCTS = 8;
-
-// Order matters: the first city whose words appear wins ("Sapele Road" is in
-// Benin City, so Benin City comes first).
-export const CITIES = [
-  {
-    slug: 'benin-city', name: 'Benin City', region: 'Edo State',
-    terms: ['benin', 'uniben', 'ugbowo', 'ekenwan', 'ekewan', 'ekehuan', 'sapele road', 'sapele rd', 'upper mission',
-      'ugbor', 'aduwawa', 'amagba', 'ovbiogie', 'ekosodin', 'oluku', 'egor', 'egbaen', 'iyowa', 'uselu', 'ikpoba',
-      'siluko', 'siloko', 'akpakpava', 'sakponba', 'okhoro', 'ihama', 'oregbeni', 'evbuotubu', 'isihor', 'irhirhi',
-      'irihrih', 'ekenwen', 'bdpa'],
-  },
-  {
-    slug: 'lagos', name: 'Lagos', region: 'Lagos State',
-    terms: ['lagos', 'ikeja', 'lekki', 'yaba', 'surulere', 'ikorodu', 'ajah', 'victoria island', 'ikoyi', 'festac',
-      'oshodi', 'gbagada', 'agege', 'apapa', 'magodo', 'ojota', 'ketu', 'mushin', 'egbeda', 'isolo', 'ogba', 'ojodu',
-      'ikotun', 'iyana ipaja', 'alimosho', 'ilupeju', 'maryland', 'sangotedo', 'badagry', 'unilag'],
-  },
-  {
-    slug: 'abuja', name: 'Abuja', region: 'FCT',
-    terms: ['abuja', 'fct', 'wuse', 'garki', 'maitama', 'gwarinpa', 'kubwa', 'lugbe', 'asokoro', 'jabi', 'utako',
-      'lokogoma', 'gwagwalada', 'nyanya', 'life camp'],
-  },
-  {
-    slug: 'port-harcourt', name: 'Port Harcourt', region: 'Rivers State',
-    terms: ['port harcourt', 'portharcourt', 'woji', 'rumuokoro', 'rumuola', 'rumuokwuta', 'trans amadi', 'choba',
-      'rumuigbo', 'ada george', 'uniport'],
-  },
-  { slug: 'ibadan', name: 'Ibadan', region: 'Oyo State', terms: ['ibadan', 'bodija', 'dugbe', 'mokola', 'agodi', 'akobo', 'samonda'] },
-  { slug: 'warri', name: 'Warri', region: 'Delta State', terms: ['warri', 'effurun', 'ekpan'] },
-  { slug: 'asaba', name: 'Asaba', region: 'Delta State', terms: ['asaba'] },
-  { slug: 'ekpoma', name: 'Ekpoma', region: 'Edo State', terms: ['ekpoma'] },
-  { slug: 'auchi', name: 'Auchi', region: 'Edo State', terms: ['auchi'] },
-  { slug: 'enugu', name: 'Enugu', region: 'Enugu State', terms: ['enugu'] },
-  { slug: 'owerri', name: 'Owerri', region: 'Imo State', terms: ['owerri'] },
-  { slug: 'onitsha', name: 'Onitsha', region: 'Anambra State', terms: ['onitsha'] },
-  { slug: 'uyo', name: 'Uyo', region: 'Akwa Ibom State', terms: ['uyo'] },
-  { slug: 'calabar', name: 'Calabar', region: 'Cross River State', terms: ['calabar', 'unical'] },
-  { slug: 'ilorin', name: 'Ilorin', region: 'Kwara State', terms: ['ilorin', 'unilorin'] },
-  { slug: 'abeokuta', name: 'Abeokuta', region: 'Ogun State', terms: ['abeokuta'] },
-  { slug: 'akure', name: 'Akure', region: 'Ondo State', terms: ['akure'] },
-  { slug: 'kano', name: 'Kano', region: 'Kano State', terms: ['kano'] },
-  { slug: 'kaduna', name: 'Kaduna', region: 'Kaduna State', terms: ['kaduna'] },
-  { slug: 'jos', name: 'Jos', region: 'Plateau State', terms: ['jos'] },
-];
-
-const words = text => ` ${String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
-const CITY_WORDS = CITIES.map(city => ({ city, terms: city.terms.map(term => words(term)) }));
-
-export function cityBySlug(slug) {
-  return CITIES.find(city => city.slug === String(slug || '').toLowerCase()) || null;
-}
-
-/** The city a product's location text places it in, or null. */
-export function cityForLocation(location) {
-  const text = words(location);
-  if (text.length <= 2) return null;
-  return CITY_WORDS.find(({ terms }) => terms.some(term => text.includes(term)))?.city || null;
-}
 
 /**
  * A PostgREST or=(...) filter that finds every product whose location might be

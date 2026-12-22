@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { commissionForSellerPrice } from "../_shared/commission.ts";
 import { cleanListingText } from "./priceText.ts";
+import { cityBySlug, importedLocation, sellerLocation } from "../_shared/places.js";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -19,6 +20,11 @@ const NATIVE_CATEGORIES = new Set([
 const NATIVE_CONDITIONS = new Set(["new", "used-like-new", "used-good"]);
 // Shop cards say "Only N left" at 5 or fewer, so imported listings start above that.
 const IMPORTED_STOCK_QUANTITY = 10;
+// Where the approved groups' sellers are. On 22 December 2026 almost every
+// imported listing that named a place was in Benin City, in every group, and
+// most named none. A listing with no usable place gets this city
+// (../_shared/places.js). WHATSAPP_GROUP_CITY can name another city's slug.
+const GROUP_CITY = cityBySlug(Deno.env.get("WHATSAPP_GROUP_CITY") || "") || cityBySlug("benin-city");
 // These were the original Bot 2 allow-listed groups. Keep them valid while
 // their settings are being migrated to whatsapp_group_settings in this project.
 const LEGACY_LISTED_GROUPS = new Set([
@@ -578,7 +584,8 @@ async function ingest(admin: ReturnType<typeof createClient>, req: Request, body
     shipping_cost: shippingFee,
     category: nativeCategory(body.category),
     condition: "new",
-    location: value(body.location, 100),
+    // The collector's guess is often caption text, not a place ("black and white").
+    location: importedLocation(value(body.location, 300), GROUP_CITY),
     images,
     videos,
     image_url: images[0] || null,
@@ -712,7 +719,7 @@ async function changeListing(admin: ReturnType<typeof createClient>, listing: Se
       patch.name = title;
     }
     if ("description" in updates) patch.description = cleanListingText(value(updates.description, 2_000), sourcePrice);
-    if ("location" in updates) patch.location = value(updates.location, 100);
+    if ("location" in updates) patch.location = sellerLocation(value(updates.location, 300), GROUP_CITY);
     if ("category" in updates) patch.category = nativeCategory(updates.category);
     if ("condition" in updates) patch.condition = nativeCondition(updates.condition);
     let revisedSourcePrice: number | null = null;
