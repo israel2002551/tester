@@ -13,6 +13,11 @@
       "permanent": true
     },
     {
+      "source": "/product.html",
+      "destination": "/product",
+      "permanent": true
+    },
+    {
       "source": "/category-trending",
       "destination": "/category/trending",
       "permanent": true
@@ -157,6 +162,15 @@
           "value": "no-cache"
         }
       ]
+    },
+    {
+      "source": "/product-shell",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
     }
   ],
   "rewrites": [
@@ -166,7 +180,7 @@
     },
     {
       "source": "/product",
-      "destination": "/product.html"
+      "destination": "/api/product-page"
     },
     {
       "source": "/manage",

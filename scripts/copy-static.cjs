@@ -19,8 +19,14 @@ for (const file of files) {
   fs.copyFileSync(source, path.join(dist, file));
 }
 
+// /product is served by api/product-page.js, which puts each product's title,
+// picture and price into this page for link previews. Vercel serves a static
+// file before a rewrite, so the page must not stay at product.html (or
+// product/index.html): it becomes product-shell.html, which the function reads.
+const productPage = path.join(dist, 'product.html');
+if (fs.existsSync(productPage)) fs.renameSync(productPage, path.join(dist, 'product-shell.html'));
+
 const cleanRouteCopies = [
-  ['product.html', 'product/index.html'],
   ['index.html', 'manage/index.html'],
   ['products.html', 'products/index.html'],
   ['upcoming.html', 'upcoming/index.html'],

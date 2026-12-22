@@ -13,6 +13,13 @@ import { installProductMediaHandoff } from './lib/viewTransitions.js';
 
 installProductMediaHandoff();
 
+// api/product-page.js writes the product's title, share tags and Product data
+// into the HTML for link previews and crawlers that don't run JavaScript. The
+// app sets its own (ProductPage, setPageMeta), so start from the plain page.
+const serverTitle = document.querySelector('title[data-server-meta]');
+if (serverTitle) document.title = serverTitle.getAttribute('data-server-meta') || 'BUYSELL Nigeria';
+document.querySelectorAll('head [data-server-meta]:not(title)').forEach(element => element.remove());
+
 // The admin Branding tab (app.js) lists these seasons as buttons.
 window.BuysellFestive = { FESTIVE_THEMES, festiveMessage };
 
