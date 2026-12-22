@@ -103,7 +103,9 @@ for (const move of moves) {
 }
 if (APPLY) console.log(`Moved ${moved} file(s).`);
 
-// 2. Links: only to files that are now in the private bucket.
+// 2. Links: only this project's, and only to files that are now in the private bucket.
+const ownOrigin = new URL(supabaseUrl).origin;
+let otherProjectLinks = 0;
 const updates = [];
 for (const row of rows) {
   const patch = {};
@@ -111,6 +113,7 @@ for (const row of rows) {
     const value = row[column];
     const at = typeof value === 'string' ? value.indexOf(PUBLIC_LINK) : -1;
     if (at < 0) continue;
+    if (value.slice(0, at) !== ownOrigin) { otherProjectLinks++; continue; }
     const rest = value.slice(at + PUBLIC_LINK.length).split(/[?#]/)[0];
     let path;
     try { path = decodeURIComponent(rest); } catch { path = rest; }
@@ -118,6 +121,9 @@ for (const row of rows) {
     else problems.push(`Left kyc_verifications ${row.id} ${column}: its file ${FROM_BUCKET}/${FROM_PREFIX}${path} was not found or not moved.`);
   }
   if (Object.keys(patch).length) updates.push({ id: row.id, patch });
+}
+if (otherProjectLinks) {
+  problems.push(`Left ${otherProjectLinks} link(s) to ID photos in another Supabase project: this script only moves files within ${ownOrigin}.`);
 }
 
 const linkCount = updates.reduce((sum, update) => sum + Object.keys(update.patch).length, 0);
