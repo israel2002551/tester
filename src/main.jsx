@@ -13,9 +13,19 @@ import { installProductMediaHandoff } from './lib/viewTransitions.js';
 
 installProductMediaHandoff();
 
-// api/product-page.js writes the product's title, share tags and Product data
-// into the HTML for link previews and crawlers that don't run JavaScript. The
-// app sets its own (ProductPage, setPageMeta), so start from the plain page.
+// Store links (/store/<id>) are served by api/store-page.js with the store's
+// share tags; the marketplace opens a store from ?store=<id>.
+const storePath = window.location.pathname.match(/^\/store\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i);
+if (storePath) {
+  const params = new URLSearchParams(window.location.search);
+  params.set('store', storePath[1].toLowerCase());
+  window.history.replaceState(window.history.state, '', `/?${params}${window.location.hash}`);
+}
+
+// api/product-page.js and api/store-page.js write a product's or store's
+// title, share tags and Product data into the HTML for link previews and
+// crawlers that don't run JavaScript. The app sets its own (ProductPage,
+// setPageMeta), so start from the plain page.
 const serverTitle = document.querySelector('title[data-server-meta]');
 if (serverTitle) document.title = serverTitle.getAttribute('data-server-meta') || 'BUYSELL Nigeria';
 document.querySelectorAll('head [data-server-meta]:not(title)').forEach(element => element.remove());

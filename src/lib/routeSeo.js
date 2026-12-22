@@ -41,7 +41,8 @@ export function routeSeo(route, pathname = '/', search = '') {
       const product = params.get('product');
       if (product) return at(`/product?id=${encodeURIComponent(product)}`);
       const store = params.get('store');
-      if (store) return at(`/?store=${encodeURIComponent(store)}`);
+      // /store/<id> is the store's own link (api/store-page.js gives it share tags).
+      if (store) return at(`/store/${encodeURIComponent(store)}`);
       return at('/products');
     }
     default:

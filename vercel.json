@@ -183,6 +183,10 @@
       "destination": "/api/product-page"
     },
     {
+      "source": "/store/:id",
+      "destination": "/api/store-page?id=:id"
+    },
+    {
       "source": "/manage",
       "destination": "/index.html"
     },

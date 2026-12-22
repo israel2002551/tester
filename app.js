@@ -4890,9 +4890,16 @@ async function shareStore() {
  }
 }
 
+// Store links open /store/<id>, which api/store-page.js serves with the store's
+// name and picture for WhatsApp and other link previews.
+function storeShareUrl(sellerId) {
+ const origin = /(^|\.)buysell-marketplace\.com$/.test(window.location.hostname) ? 'https://www.buysell-marketplace.com' : window.location.origin;
+ return `${origin}/store/${encodeURIComponent(sellerId)}`;
+}
+
 function copyStoreLink() {
- const link = `${PUBLIC_SITE_URL}/store/${currentUser?.id?.substr(0,8)||'your-store'}`;
- navigator.clipboard.writeText(link).then(()=>toast('Store Link Copied!','Share with customers','success'));
+ if (!currentUser?.id) return;
+ navigator.clipboard.writeText(storeShareUrl(currentUser.id)).then(()=>toast('Store Link Copied!','Share with customers','success'));
 }
 
 // ====================================================
@@ -12108,7 +12115,7 @@ async function viewStorefront(sellerId) {
  currentStoreShare = {
   title: storeLabel,
   text: storeDescription || `Shop ${storeLabel} on BUYSELL Nigeria.`,
-  url: `${window.location.origin}${window.location.pathname}?store=${sellerId}`,
+  url: storeShareUrl(sellerId),
   logoUrl: seller.logo_url || '',
  };
  document.title = `${storeLabel} - BUYSELL Nigeria`;
